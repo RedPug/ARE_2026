@@ -4,6 +4,8 @@ let statusElement;
 let timeElement;
 const reconnectDelay = 2000;
 
+let lastSelectedTestEventIndex = null;
+
 const statusIndicators = [
     {label: 'Builtin LED', variable_id: 'led-status', element_id: 'led-status'},
 ]
@@ -78,7 +80,13 @@ function handleSocketMessage(event) {
     console.log('Received WebSocket message:', event.data);
     const message = JSON.parse(event.data);
 
-    if (message.type === 'time' && timeElement) {
+    if (message.type === 'test_events') {
+        renderTestEvents(message.events);
+
+    } else if (message.type === 'test_confirmation') {
+        showTestConfirmation(message.prompt);
+
+    } else if (message.type === 'time' && timeElement) {
         timeElement.textContent = `Arduino time: ${message.millis} ms`;
 
     }else if (message.type === 'status') {
@@ -120,7 +128,7 @@ function handleSocketMessage(event) {
     }else if (message.type == 'ride_mode') {
         const rideModeStatusElement = document.getElementById('ride-mode-status');
         if (rideModeStatusElement) {
-            rideModeStatusElement.textContent = message.mode === 0 ? 'Idle' : message.mode === 1 ? 'Running' : 'Fault';
+            rideModeStatusElement.textContent = message.mode;
         }
     }
 }
@@ -137,6 +145,41 @@ function sendSocketMessage(message) {
 
 function sendLedState(state) {
     sendSocketMessage({ action: 'led', state });
+}
+
+function renderTestEvents(events) {
+    const select = document.getElementById('test-event-select');
+    if (!select) {
+        return;
+    }
+
+    select.replaceChildren();
+    for (const testEvent of events) {
+        const option = document.createElement('option');
+        option.value = testEvent.index;
+        option.textContent = testEvent.label;
+        select.appendChild(option);
+    }
+
+    select.value = lastSelectedTestEventIndex !== null ? lastSelectedTestEventIndex : '';
+}
+
+function showTestConfirmation(prompt) {
+    const modal = document.getElementById('test-confirmation');
+    const message = document.getElementById('test-confirmation-message');
+    if (!modal || !message) {
+        return;
+    }
+
+    message.textContent = `Confirm: ${prompt}`;
+    modal.hidden = false;
+}
+
+function hideTestConfirmation() {
+    const modal = document.getElementById('test-confirmation');
+    if (modal) {
+        modal.hidden = true;
+    }
 }
 
 function addStatusIndicator(container_id, id, variableName) {
@@ -170,6 +213,36 @@ window.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('begin_cycle').addEventListener('click', () => {
         sendSocketMessage({ action: 'request_start' });
+    });
+
+    document.getElementById('start-test-event').addEventListener('click', () => {
+        lastSelectedTestEventIndex = document.getElementById('test-event-select').value;
+    });
+
+    document.getElementById('start-test-event').addEventListener('click', () => {
+        const select = document.getElementById('test-event-select');
+        if (select && select.value !== '') {
+            sendSocketMessage({
+                action: 'start_test_event',
+                index: Number(select.value)
+            });
+        }
+    });
+
+    document.getElementById('test-confirm-yes').addEventListener('click', () => {
+        sendSocketMessage({
+            action: 'confirm_test_event',
+            confirmed: true
+        });
+        hideTestConfirmation();
+    });
+
+    document.getElementById('test-confirm-no').addEventListener('click', () => {
+        sendSocketMessage({
+            action: 'confirm_test_event',
+            confirmed: false
+        });
+        hideTestConfirmation();
     });
 
     for (const indicator of statusIndicators) {

@@ -5,6 +5,7 @@
 EventTimer<StationState> EventManager::station_timer;
 EventTimer<LiftState> EventManager::lift_timer;
 EventTimer<TrackState> EventManager::track_timer;
+EventTimer<bool> EventManager::test_timer;
 
 void EventManager::setup() {
     station_timer.reset();

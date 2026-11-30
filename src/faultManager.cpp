@@ -67,6 +67,10 @@ void FaultManager::handleTrackTimeout() {
     addFault(Fault(FaultReason::SENSOR_TIMEOUT));
 }
 
+void FaultManager::handleMaxButtonTimeExceeded() {
+    addFault(Fault(FaultReason::BUTTON_TIMEOUT));
+}
+
 FaultBehavior FaultManager::getFaultBehavior() {
     FaultBehavior maxSeverity = FaultBehavior::NONE;
     for (int i = 0; i < faultCount; i++) {

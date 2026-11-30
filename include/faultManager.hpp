@@ -9,7 +9,8 @@ enum class FaultBehavior : uint8_t {
     DISABLE_LIFT_OPERATION = 1<<1, // disables the lift from operating
     SLOW_STOP =    1<<2, // gradually stop (specifically applies to motor)
     FAST_STOP =  1<<3, // immediately stop everything
-    REQUIRE_FULL_RESET = 1<<4 // doesn't continue automatically once reset. a counter example is a visual check.
+    REQUIRE_FULL_RESET = 1<<4, // doesn't continue automatically once reset. a counter example is a visual check.
+    CUT_ACTUATOR_POWER = 1<<5 // cuts power to motors and solenoids
 };
 
 constexpr FaultBehavior operator|(FaultBehavior a, FaultBehavior b) {
@@ -26,8 +27,8 @@ enum class FaultReason {
     NONE,
     ESTOP,
     MOTOR,
-    SENSOR,
-    SENSOR_TIMEOUT
+    SENSOR_TIMEOUT,
+    BUTTON_TIMEOUT
 };
 
 constexpr const FaultBehavior getFaultBehavior(FaultReason reason){
@@ -39,7 +40,8 @@ constexpr const FaultBehavior getFaultBehavior(FaultReason reason){
             return  FaultBehavior::FAST_STOP |
                     FaultBehavior::DISABLE_LIFT_OPERATION |
                     FaultBehavior::REQUIRE_FULL_RESET |
-                    FaultBehavior::DISABLE_BLOCK_ENTRY;
+                    FaultBehavior::DISABLE_BLOCK_ENTRY |
+                    FaultBehavior::CUT_ACTUATOR_POWER;
         case FaultReason::MOTOR:
             return  FaultBehavior::SLOW_STOP |
                     FaultBehavior::REQUIRE_FULL_RESET |
@@ -47,6 +49,11 @@ constexpr const FaultBehavior getFaultBehavior(FaultReason reason){
                     FaultBehavior::DISABLE_BLOCK_ENTRY;
         case FaultReason::SENSOR_TIMEOUT:
             return FaultBehavior::DISABLE_BLOCK_ENTRY;
+        case FaultReason::BUTTON_TIMEOUT:
+            return FaultBehavior::DISABLE_BLOCK_ENTRY |
+                   FaultBehavior::REQUIRE_FULL_RESET |
+                   FaultBehavior::DISABLE_LIFT_OPERATION |
+                   FaultBehavior::SLOW_STOP;
     }
 }
 
@@ -58,10 +65,10 @@ constexpr const char* toString(FaultReason reason){
             return "estop";
         case FaultReason::MOTOR:
             return "motor";
-        case FaultReason::SENSOR:
-            return "sensor";
         case FaultReason::SENSOR_TIMEOUT:
             return "timeout";
+        case FaultReason::BUTTON_TIMEOUT:
+            return "button_timeout";
     }
 }
 
@@ -114,4 +121,6 @@ public:
     static void handleStationTimeout();
     static void handleLiftTimeout();
     static void handleTrackTimeout();
+
+    static void handleMaxButtonTimeExceeded();
 };

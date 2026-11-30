@@ -11,6 +11,8 @@ enum class FaultCode {
     ESTOP,
 };
 
+const unsigned int wdt_timeout_ms = 1000;
+
 const unsigned int MAX_FAULT_HISTORY = 16;
 
 constexpr const char* to_string(FaultCode fault){

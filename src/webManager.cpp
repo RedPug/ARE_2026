@@ -4,6 +4,7 @@
 #include "index.hpp"
 #include "settings.hpp"
 #include <rideManager.hpp>
+#include "testing.hpp"
 
 
 void onWebSocketEvent(
@@ -14,8 +15,8 @@ void onWebSocketEvent(
 );
 
 namespace WebServer {
-char ssid[] = "Arduino-Control";
-char pass[] = "12345678";
+char ssid[] = "Anteater Ride Engineering";
+char pass[] = "c8z3sgus2tc";
 
 IPAddress ip(192, 168, 4, 1);
 IPAddress gateway(192, 168, 4, 1);
@@ -53,11 +54,11 @@ void WebServer::setup(){
     Serial.print("Network: ");
     Serial.println(ssid);
 
+    Serial.print("Password: ");
+    Serial.println(pass);
+
     Serial.print("IP Address: ");
     Serial.println(WiFi.localIP());
-
-    pinMode(LED_BUILTIN, OUTPUT);
-    digitalWrite(LED_BUILTIN, LOW);
 
     // Start the HTTP server for the dashboard and the WebSocket server for control.
     server.begin();
@@ -91,9 +92,6 @@ void sendResponse(
 
     client.write((const uint8_t*)body, len);
 }
-
-
-bool ledState = false;
 
 void WebServer::send_variable_state(const char* variable_name, const char* state, uint8_t clientNumber) {
     char json[128];
@@ -137,8 +135,8 @@ void WebServer::send_ride_mode(RideMode mode, uint8_t clientNumber) {
     snprintf_P(
         json,
         sizeof(json),
-        PSTR("{\"type\":\"ride_mode\",\"mode\":%d}"),
-        static_cast<int>(mode)
+        PSTR("{\"type\":\"ride_mode\",\"mode\":\"%s\"}"),
+        toString(mode)
     );
     sendWebSocketMessage(json, clientNumber);
 }
@@ -173,6 +171,58 @@ void WebServer::sendRideStates(uint8_t clientNumber) {
     );
 }
 
+void WebServer::sendTestEvents(uint8_t clientNumber) {
+    String json;
+    json.reserve(1024);
+    json = F("{\"type\":\"test_events\",\"events\":[");
+
+    char label[48];
+    char prompt[96];
+
+    for (size_t i = 0; i < TestHandler::getEventCount(); ++i) {
+        const TestEvent& event = TestHandler::getEvent(i);
+        strncpy_P(label, event.label, sizeof(label) - 1);
+        label[sizeof(label) - 1] = '\0';
+        strncpy_P(prompt, event.user_prompt, sizeof(prompt) - 1);
+        prompt[sizeof(prompt) - 1] = '\0';
+
+        if (i > 0) {
+            json += ',';
+        }
+
+        json += F("{\"index\":");
+        json += i;
+        json += F(",\"label\":\"");
+        json += label;
+        json += F("\",\"prompt\":\"");
+        json += prompt;
+        json += F("\",\"hasStarted\":");
+        json += event.has_started ? F("true") : F("false");
+        json += F(",\"hasCompleted\":");
+        json += event.has_completed ? F("true") : F("false");
+        json += F(",\"isConfirmed\":");
+        json += event.is_confirmed ? F("true") : F("false");
+        json += F(",\"didFail\":");
+        json += event.did_fail ? F("true") : F("false");
+        json += '}';
+    }
+
+    json += F("]}");
+    sendWebSocketMessage(json.c_str(), clientNumber);
+}
+
+void WebServer::sendTestConfirmation(const char* prompt, uint8_t clientNumber) {
+    const auto temp = PSTR("{\"type\":\"test_confirmation\",\"prompt\":\"%s\"}");
+    char json[sizeof(prompt) + sizeof(temp)];
+    snprintf_P(
+        json,
+        sizeof(json),
+        temp,
+        prompt
+    );
+    sendWebSocketMessage(json, clientNumber);
+}
+
 void onWebSocketEvent(
     uint8_t clientNumber,
     WStype_t type,
@@ -180,8 +230,8 @@ void onWebSocketEvent(
     size_t length
 ) {
     if (type == WStype_CONNECTED) {
-        WebServer::send_variable_state(to_string(WebVariable::LED_STATUS), ledState, clientNumber);
         WebServer::sendRideStates(clientNumber);
+        WebServer::sendTestEvents(clientNumber);
         return;
     }
 
@@ -195,19 +245,28 @@ void onWebSocketEvent(
         message += static_cast<char>(payload[i]);
     }
 
-    if (message.indexOf("\"action\":\"led\"") >= 0) {
-        int stateIndex = message.indexOf("\"state\":");
-        if (stateIndex >= 0) {
-            ledState = message.substring(stateIndex + 8).startsWith("true");
-            digitalWrite(LED_BUILTIN, ledState ? HIGH : LOW);
-            WebServer::send_variable_state(to_string(WebVariable::LED_STATUS), ledState, clientNumber);
-            return;
-        }
-    }
-
     if (message.indexOf("\"action\":\"request_start\"") >= 0) {
         RideManager::requestStart();
         return;
+    }
+
+    if (message.indexOf("\"action\":\"start_test_event\"") >= 0) {
+        int indexPosition = message.indexOf("\"index\":");
+        if (indexPosition >= 0) {
+            String indexText = message.substring(indexPosition + 8);
+            size_t index = static_cast<size_t>(indexText.toInt());
+            if (TestHandler::startEvent(index)) {
+                WebServer::sendTestEvents();
+                return;
+            }
+        }
+    }
+
+    if (message.indexOf("\"action\":\"confirm_test_event\"") >= 0) {
+        if (TestHandler::confirmCurrentEvent(message.indexOf("\"confirmed\":true") >= 0)) {
+            WebServer::sendTestEvents();
+            return;
+        }
     }
 
     WebServer::sendWebSocketMessage(
@@ -235,6 +294,11 @@ bool handle_http_request(WiFiClient client, String& method, String& path){
 void WebServer::loop(){
     // websockets handles messages through callbacks. It only needs to loop
     webSocketServer.loop();
+
+    char prompt[255];
+    if (TestHandler::takeCompletionPrompt(prompt, sizeof(prompt))) {
+        sendTestConfirmation(prompt);
+    }
 
     // Handle regular HTTP requests
     WiFiClient client = server.available();

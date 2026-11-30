@@ -26,6 +26,8 @@ void send_variable_state(const char* variable_name, const char* state, uint8_t c
 void send_ride_mode(RideMode mode, uint8_t clientNumber=BROADCAST_CLIENT);
 void send_fault(const char* message, uint8_t clientNumber=BROADCAST_CLIENT);
 void sendRideStates(uint8_t clientNumber=BROADCAST_CLIENT);
+void sendTestEvents(uint8_t clientNumber=BROADCAST_CLIENT);
+void sendTestConfirmation(const char* prompt, uint8_t clientNumber=BROADCAST_CLIENT);
 
 // End of namespace
 }

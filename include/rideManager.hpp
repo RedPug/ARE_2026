@@ -1,9 +1,14 @@
+// Ride manager handles the overall control of the ride,
+// including the management of different states and modes.
+
+
 #pragma once
 
 enum class RideMode {
     IDLE,
     RUNNING,
     LAST_CYCLE,
+    TESTING,
     FAULT
 };
 
@@ -11,7 +16,10 @@ enum class StationState {
     EMPTY,
     ARRIVING,
     HOLDING,
-    DEPARTING
+    DEPARTING,
+    TEST_BRAKE_DOWN,
+    TEST_BRAKE_UP,
+    TEST_COMPLETE,
 };
 
 enum class LiftState {
@@ -23,7 +31,12 @@ enum class LiftState {
     UNLOADING,
     UNLOADED,
     LOWERING,
-    LOWERED
+    LOWERED,
+    TEST_LOCK,
+    TEST_UNLOCK,
+    TEST_RAISE,
+    TEST_LOWER,
+    TEST_COMPLETE,
 };
 
 enum class TrackState {
@@ -32,6 +45,9 @@ enum class TrackState {
     ACTIVE,
     HOLDING,
     DEPARTING,
+    TEST_BRAKE_DOWN,
+    TEST_BRAKE_UP,
+    TEST_COMPLETE,
 };
 
 namespace RideManager {
@@ -53,6 +69,18 @@ void requestStart();
 
 void requestStop();
 
+inline void requestSetLiftState(LiftState state){
+    liftState = state;
+}
+
+inline void requestSetStationState(StationState state){
+    stationState = state;
+}
+
+inline void requestSetTrackState(TrackState state){
+    trackState = state;
+}
+
 }
 
 constexpr const char* toString(RideMode mode){
@@ -65,6 +93,8 @@ constexpr const char* toString(RideMode mode){
             return "last_cycle";
         case RideMode::FAULT:
             return "fault";
+        case RideMode::TESTING:
+            return "testing";
     }
 }
 
@@ -88,6 +118,14 @@ constexpr const char* toString(LiftState state){
             return "lowering";
         case LiftState::LOWERED:
             return "lowered";
+        case LiftState::TEST_LOCK:
+            return "test_lock";
+        case LiftState::TEST_UNLOCK:
+            return "test_unlock";
+        case LiftState::TEST_RAISE:
+            return "test_raise";
+        case LiftState::TEST_LOWER:
+            return "test_lower";
     }
 }
 
@@ -101,6 +139,10 @@ constexpr const char* toString(StationState state){
             return "holding";
         case StationState::DEPARTING:
             return "departing";
+        case StationState::TEST_BRAKE_DOWN:
+            return "test_brake_down";
+        case StationState::TEST_BRAKE_UP:
+            return "test_brake_up";
     }
 }
 
@@ -116,5 +158,9 @@ constexpr const char* toString(TrackState state){
             return "holding";
         case TrackState::DEPARTING:
             return "departing";
+        case TrackState::TEST_BRAKE_DOWN:
+            return "test_brake_down";
+        case TrackState::TEST_BRAKE_UP:
+            return "test_brake_up";
     }
 }

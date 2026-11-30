@@ -1,3 +1,10 @@
+// Event manager handles the timing of events for the ride,
+// including station arrival, lift operation, and track movement.
+// It uses EventTimer to manage the timing of these events and
+// provides an interface for setting timers and checking their status.
+// It also handles timeouts for expected events and triggers fault handling when necessary.
+
+
 #pragma once
 #include "rideManager.hpp"
 #include <cstdint>
@@ -39,14 +46,16 @@ public:
 };
 
 class EventManager {
-private:
+public:
     static EventTimer<StationState> station_timer;
 
     static EventTimer<LiftState> lift_timer;
 
     static EventTimer<TrackState> track_timer;
+
+    static EventTimer<bool> test_timer;
     
-public:
+
     static void setup();
     static void loop();
 
@@ -58,5 +67,8 @@ public:
     }
     static void setTrackTimer(uint64_t expire_time, TrackState next_state){
         track_timer.set(expire_time, next_state);
+    }
+    static void setTestTimer(uint64_t expire_time){
+        test_timer.set(expire_time, true);
     }
 };
