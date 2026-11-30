@@ -3,6 +3,26 @@
 #include <WiFiS3.h>
 #include <rideManager.hpp>
 
+enum class WebVariable {
+    LED_STATUS,
+    LIFT_STATE,
+    STATION_STATE,
+    TRACK_STATE,
+};
+
+constexpr const char* to_string(WebVariable variable){
+    switch(variable){
+        case WebVariable::LED_STATUS:
+            return "led-status";
+        case WebVariable::LIFT_STATE:
+            return "lift-state";
+        case WebVariable::STATION_STATE:
+            return "station-state";
+        case WebVariable::TRACK_STATE:
+            return "track-state";
+    }
+}
+
 namespace WebServer{
 constexpr uint8_t BROADCAST_CLIENT = 0xFF;
 
