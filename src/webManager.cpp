@@ -2,7 +2,6 @@
 #include <WebSocketsServer.h>
 #include "webManager.hpp"
 #include "index.hpp"
-#include "settings.hpp"
 #include <rideManager.hpp>
 #include "faultManager.hpp"
 #include "testing.hpp"

@@ -59,13 +59,13 @@ constexpr bool isValidPinMode(PinMode mode){
     return mode == INPUT || mode == INPUT_PULLUP;
 }
 
-template<pin_size_t pin, PinMode mode, PinStatus interrupt_mode = static_cast<PinStatus>(-1)>
+template<pin_size_t _pin, PinMode _mode, PinStatus _interrupt_mode = static_cast<PinStatus>(-1)>
 class InputDevice : public InputDeviceBase {
-    static_assert(isValidPin(pin, interrupt_mode), "Invalid pin number. Pins can only be 2-13, and interrupts are only allowed on pins 2, 3, 8, 12, and 13.");
-    static_assert(isValidInterruptMode(interrupt_mode), "Invalid interrupt mode");
-    static_assert(isValidPinMode(mode), "Invalid pin mode. Must be INPUT or INPUT_PULLUP");
+    static_assert(isValidPin(_pin, _interrupt_mode), "Invalid pin number. Pins can only be 2-13, and interrupts are only allowed on pins 2, 3, 8, 12, and 13.");
+    static_assert(isValidInterruptMode(_interrupt_mode), "Invalid interrupt mode");
+    static_assert(isValidPinMode(_mode), "Invalid pin mode. Must be INPUT or INPUT_PULLUP");
 public:
-    InputDevice(bool invert_input = false, uint16_t max_hold_time = 2000, uint16_t debounce_time = 50) : InputDeviceBase(pin, mode, invert_input, max_hold_time, debounce_time, interrupt_mode) {}
+    InputDevice(bool invert_input = false, uint16_t max_hold_time = 2000, uint16_t debounce_time = 50) : InputDeviceBase(_pin, _mode, invert_input, max_hold_time, debounce_time, _interrupt_mode) {}
 };
 
 class InputManager {
