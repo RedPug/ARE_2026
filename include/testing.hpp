@@ -36,6 +36,7 @@ class TestHandler {
 
     inline static TestEvent* current_event = nullptr;
     inline static bool confirmation_prompt_sent = false;
+    inline static uint32_t event_state_version = 0;
 
 public:
     static size_t getEventCount(){
@@ -44,6 +45,10 @@ public:
 
     static const TestEvent& getEvent(size_t index){
         return all_events[index];
+    }
+
+    static uint32_t getEventStateVersion(){
+        return event_state_version;
     }
 
     static bool isEventCompleted(){
@@ -69,6 +74,7 @@ public:
         current_event->did_fail = false;
         current_event->is_confirmed = false;
         confirmation_prompt_sent = false;
+        ++event_state_version;
 
         RideManager::requestSetRideMode(RideMode::TESTING);
 
@@ -109,14 +115,22 @@ public:
 
         current_event->is_confirmed = confirmed;
         current_event->did_fail = !confirmed;
+        ++event_state_version;
         return true;
+    }
+
+    static void markCurrentEventCompleted(){
+        if (current_event != nullptr && !current_event->has_completed) {
+            current_event->has_completed = true;
+            ++event_state_version;
+        }
     }
 
     static void loop(){
         if(EventManager::test_timer.isExpired()){
             EventManager::test_timer.reset();
             if(current_event != nullptr && current_event->has_started){
-                current_event->has_completed = true;
+                markCurrentEventCompleted();
             }
         }
 
@@ -126,17 +140,17 @@ public:
 
                 if constexpr (std::is_same_v<T, StationState>) {
                     if (RideManager::getStationState() == StationState::TEST_COMPLETE) {
-                        current_event->has_completed = true;
+                        markCurrentEventCompleted();
                     }
                 }
                 else if constexpr (std::is_same_v<T, LiftState>) {
                     if (RideManager::getLiftState() == LiftState::TEST_COMPLETE) {
-                        current_event->has_completed = true;
+                        markCurrentEventCompleted();
                     }
                 }
                 else if constexpr (std::is_same_v<T, TrackState>) {
                     if (RideManager::getTrackState() == TrackState::TEST_COMPLETE) {
-                        current_event->has_completed = true;
+                        markCurrentEventCompleted();
                     }
                 }
 

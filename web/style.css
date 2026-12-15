@@ -213,20 +213,47 @@ button:focus-visible {
     align-items: stretch;
 }
 
-#test-controls label {
-    margin-bottom: 0.35rem;
-    color: var(--gray-600);
-    font-weight: 600;
+#complete-all-tests {
+    width: 100%;
+    margin: 0 0 0.75rem;
 }
 
-#test-event-select {
-    min-height: 2.75rem;
+.test-event-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.test-event-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.35rem 0.6rem;
     border: 1px solid var(--gray-200);
     border-radius: 0.7rem;
-    background: var(--white);
-    color: var(--gray-900);
-    font: inherit;
-    padding: 0.5rem 0.75rem;
+}
+
+.test-event-row button {
+    flex: 1;
+    margin: 0;
+    text-align: left;
+}
+
+.test-event-row input[type="checkbox"] {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0 0.25rem;
+    accent-color: #287a4b;
+}
+
+#test-status {
+    min-height: 1em;
+    margin: 0.65rem 0 0;
+    color: var(--gray-600);
+}
+
+#test-panel {
+    min-width: 0;
 }
 
 .confirmation-modal {

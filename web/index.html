@@ -34,7 +34,6 @@
                 <span>Fault: </span>
                 <span id="fault-status">None</span>
             </div>
-
         </section>
 
         <section id="control-buttons" class="panel" aria-labelledby="control-panel-heading">
@@ -65,9 +64,9 @@
         <section id="test-panel" class="panel" aria-labelledby="test-panel-heading">
             <h2 id="test-panel-heading">Tests</h2>
             <div id="test-controls">
-                <label for="test-event-select">Test event</label>
-                <select id="test-event-select"></select>
-                <button id="start-test-event">Start Selected Test</button>
+                <button id="complete-all-tests" type="button" disabled>Complete All Tests</button>
+                <div id="test-event-list" class="test-event-list"></div>
+                <p id="test-status" role="status" aria-live="polite"></p>
             </div>
         </section>
     </div>

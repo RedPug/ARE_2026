@@ -45,6 +45,8 @@ struct RideStateSnapshot {
 
 RideStateSnapshot last_broadcast_ride_state{};
 bool has_broadcast_ride_state = false;
+uint32_t last_broadcast_test_event_version = 0;
+bool has_broadcast_test_event_state = false;
 
 RideStateSnapshot getRideStateSnapshot() {
     return {
@@ -70,6 +72,16 @@ bool rideStateChanged(const RideStateSnapshot& current) {
 void sendRideStateSnapshot(uint8_t client_number);
 void sendTestEvents(uint8_t client_number = broadcast_client);
 void sendTestConfirmation(const char* prompt, uint8_t client_number = broadcast_client);
+
+void broadcastTestEventChanges() {
+    const uint32_t current_version = TestHandler::getEventStateVersion();
+    if (has_broadcast_test_event_state &&
+        current_version == last_broadcast_test_event_version) {
+        return;
+    }
+
+    sendTestEvents(broadcast_client);
+}
 
 void broadcastRideStateChanges() {
     const RideStateSnapshot current = getRideStateSnapshot();
@@ -197,6 +209,10 @@ void WebServer::sendTestEvents(uint8_t client_number) {
 
     json += F("]}");
     sendWebSocketMessage(json.c_str(), client_number);
+    if (client_number == broadcast_client) {
+        last_broadcast_test_event_version = TestHandler::getEventStateVersion();
+        has_broadcast_test_event_state = true;
+    }
 }
 
 void WebServer::sendTestConfirmation(const char* prompt, uint8_t client_number) {
@@ -289,6 +305,7 @@ void WebServer::loop(){
     // websockets handles messages through callbacks. It only needs to loop
     web_socket_server.loop();
     broadcastRideStateChanges();
+    broadcastTestEventChanges();
 
     char prompt[255];
     if (TestHandler::takeCompletionPrompt(prompt, sizeof(prompt))) {

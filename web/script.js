@@ -4,11 +4,13 @@ let statusElement;
 let timeElement;
 const reconnectDelay = 2000;
 
-let lastSelectedTestEventIndex = null;
 let testEventIndexes = {};
+let testEvents = [];
 let currentRideMode = null;
 let autoCycleEnabled = false;
 let autoCycleStateKnown = false;
+let completeAllActive = false;
+let completeAllAwaitingIndex = null;
 
 const manualControls = [
     {buttonId: 'lower-station-brakes', eventLabel: 'Station Brake Down'},
@@ -60,6 +62,7 @@ function connectSocket() {
         if (statusElement) {
             statusElement.textContent = 'Connected';
         }
+        updateTestControlAvailability();
     });
 
     socket.addEventListener('error', () => {
@@ -79,6 +82,7 @@ function connectSocket() {
             autoButton.disabled = true;
         }
         updateManualControlAvailability();
+        updateTestControlAvailability();
         scheduleReconnect();
     });
 
@@ -167,24 +171,139 @@ function updateAutoCycleIndicator() {
 }
 
 function renderTestEvents(events) {
-    const select = document.getElementById('test-event-select');
-    if (!select) {
+    const list = document.getElementById('test-event-list');
+    if (!list) {
         return;
     }
 
     testEventIndexes = {};
-    select.replaceChildren();
+    testEvents = events;
+    list.replaceChildren();
     for (const testEvent of events) {
         testEventIndexes[testEvent.label] = Number(testEvent.index);
-        const option = document.createElement('option');
-        option.value = testEvent.index;
-        option.textContent = testEvent.label;
-        select.appendChild(option);
+
+        const row = document.createElement('div');
+        row.className = 'test-event-row';
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = testEvent.label;
+        button.addEventListener('click', () => startTestEvent(Number(testEvent.index)));
+        row.appendChild(button);
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.disabled = true;
+        checkbox.checked = Boolean(testEvent.hasCompleted);
+        checkbox.setAttribute('aria-label', `${testEvent.label} completed`);
+        row.appendChild(checkbox);
+
+        list.appendChild(row);
     }
 
-    updateManualControlAvailability();
+    const awaitingEvent = testEvents.find(event =>
+        Number(event.index) === completeAllAwaitingIndex
+    );
+    if (completeAllActive && awaitingEvent) {
+        if (awaitingEvent.didFail) {
+            completeAllActive = false;
+            completeAllAwaitingIndex = null;
+            setTestStatus(`${awaitingEvent.label} was not confirmed. Complete All Tests stopped.`);
+        } else if (awaitingEvent.hasCompleted && awaitingEvent.isConfirmed) {
+            completeAllAwaitingIndex = null;
+            advanceCompleteAllTests();
+        }
+    }
 
-    select.value = lastSelectedTestEventIndex !== null ? lastSelectedTestEventIndex : '';
+    updateTestControlAvailability();
+    updateManualControlAvailability();
+}
+
+function updateTestControlAvailability() {
+    const completeAllButton = document.getElementById('complete-all-tests');
+    const list = document.getElementById('test-event-list');
+    if (!completeAllButton || !list) {
+        return;
+    }
+
+    const testInProgress = testEvents.some(testEvent =>
+        testEvent.hasStarted &&
+        (!testEvent.hasCompleted ||
+            (!testEvent.isConfirmed && !testEvent.didFail))
+    );
+    completeAllButton.disabled = completeAllActive ||
+        testEvents.length === 0 ||
+        !socket ||
+        socket.readyState !== WebSocket.OPEN ||
+        testInProgress;
+
+    for (const button of list.querySelectorAll('button')) {
+        button.disabled = completeAllActive || testInProgress ||
+            !socket ||
+            socket.readyState !== WebSocket.OPEN;
+    }
+}
+
+function setTestStatus(message) {
+    const status = document.getElementById('test-status');
+    if (status) {
+        status.textContent = message;
+    }
+}
+
+function startTestEvent(index) {
+    const testEvent = testEvents.find(event => Number(event.index) === index);
+    if (!testEvent) {
+        setTestStatus('The selected test is unavailable.');
+        return false;
+    }
+
+    const sent = sendSocketMessage({
+        action: 'start_test_event',
+        index
+    });
+    setTestStatus(sent ? `${testEvent.label} started.` : 'Not connected; test was not started.');
+    return sent;
+}
+
+function startCompleteAllTests() {
+    if (completeAllActive || testEvents.length === 0) {
+        return;
+    }
+
+    completeAllActive = true;
+    completeAllAwaitingIndex = null;
+    setTestStatus('Starting tests in order.');
+    advanceCompleteAllTests();
+    updateTestControlAvailability();
+}
+
+function advanceCompleteAllTests() {
+    if (!completeAllActive) {
+        return;
+    }
+
+    const nextTest = testEvents.find(testEvent =>
+        !testEvent.hasCompleted || testEvent.didFail
+    );
+    if (!nextTest) {
+        completeAllActive = false;
+        completeAllAwaitingIndex = null;
+        setTestStatus('All tests are complete.');
+        updateTestControlAvailability();
+        return;
+    }
+
+    const index = Number(nextTest.index);
+    if (!startTestEvent(index)) {
+        completeAllActive = false;
+        completeAllAwaitingIndex = null;
+        updateTestControlAvailability();
+        return;
+    }
+
+    completeAllAwaitingIndex = index;
+    updateTestControlAvailability();
 }
 
 function startManualControl(eventLabel) {
@@ -239,19 +358,7 @@ window.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    document.getElementById('start-test-event').addEventListener('click', () => {
-        lastSelectedTestEventIndex = document.getElementById('test-event-select').value;
-    });
-
-    document.getElementById('start-test-event').addEventListener('click', () => {
-        const select = document.getElementById('test-event-select');
-        if (select && select.value !== '') {
-            sendSocketMessage({
-                action: 'start_test_event',
-                index: Number(select.value)
-            });
-        }
-    });
+    document.getElementById('complete-all-tests').addEventListener('click', startCompleteAllTests);
 
     document.getElementById('test-confirm-yes').addEventListener('click', () => {
         sendSocketMessage({
