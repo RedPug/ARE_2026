@@ -1,25 +1,23 @@
 #include "rideManager.hpp"
-#include "webManager.hpp"
 #include "settings.hpp"
 #include "eventManager.hpp"
 #include "faultManager.hpp"
 
-using namespace RideManager;
+RideMode RideManager::ride_mode = RideMode::IDLE;
+bool RideManager::auto_cycling = false;
 
-RideMode RideManager::rideMode = RideMode::IDLE;
-RideMode lastRideMode = RideManager::rideMode;
+LiftState RideManager::lift_state = LiftState::STANDBY;
 
-LiftState RideManager::liftState = LiftState::STANDBY;
-LiftState lastLiftState = RideManager::liftState;
+StationState RideManager::station_state = StationState::HOLDING;
 
-StationState RideManager::stationState = StationState::HOLDING;
-StationState lastStationState = RideManager::stationState;
+TrackState RideManager::track_state = TrackState::HOLDING;
 
-TrackState RideManager::trackState = TrackState::HOLDING;
-TrackState lastTrackState = RideManager::trackState;
+bool cycle_in_progress = false;
 
 void RideManager::setup() {
-    rideMode = RideMode::IDLE;
+    ride_mode = RideMode::IDLE;
+    auto_cycling = false;
+    cycle_in_progress = false;
 }
 
 void handleIdle() {
@@ -27,36 +25,64 @@ void handleIdle() {
 }
 
 void handleLift() {
-    if(liftState == LiftState::LOADED){
-        liftState = LiftState::RAISING;
+    auto lift_state = RideManager::getLiftState();
+
+    if(lift_state == LiftState::LOADED){
+        RideManager::requestSetLiftState(LiftState::RAISING);
     }
 
-    if(liftState == LiftState::UNLOADED){
-        liftState = LiftState::LOWERING;
+    if(lift_state == LiftState::UNLOADED){
+        RideManager::requestSetLiftState(LiftState::LOWERING);
     }
     
-    if(liftState == LiftState::LOWERED){
-        liftState = LiftState::STANDBY;
+    if(lift_state == LiftState::LOWERED){
+        RideManager::requestSetLiftState(LiftState::STANDBY);
     }
 
 }
 
-void handleBlockTransitions(bool isLastCycle) {
-    if(!isLastCycle) {
-        if(stationState == StationState::HOLDING && liftState == LiftState::STANDBY) {
-            stationState = StationState::DEPARTING;
-            liftState = LiftState::LOADING;
+void handleBlockTransitions(bool is_last_cycle) {
+    auto station_state = RideManager::getStationState();
+    auto lift_state = RideManager::getLiftState();
+    auto track_state = RideManager::getTrackState();
+
+    if(!is_last_cycle) {
+        if(station_state == StationState::HOLDING && lift_state == LiftState::STANDBY) {
+            RideManager::requestSetStationState(StationState::DEPARTING);
+            RideManager::requestSetLiftState(LiftState::LOADING);
+            cycle_in_progress = true;
         }
     }
 
-    if(stationState == StationState::EMPTY && trackState == TrackState::HOLDING) {
-        stationState = StationState::ARRIVING;
-        trackState = TrackState::DEPARTING;
+    if(station_state == StationState::EMPTY && track_state == TrackState::HOLDING) {
+        RideManager::requestSetStationState(StationState::ARRIVING);
+        RideManager::requestSetTrackState(TrackState::DEPARTING);
     }
 
-    if(liftState == LiftState::RAISED && trackState == TrackState::EMPTY){
-        liftState = LiftState::UNLOADING;
-        trackState = TrackState::ARRIVING;
+    if(lift_state == LiftState::RAISED && track_state == TrackState::EMPTY){
+        RideManager::requestSetLiftState(LiftState::UNLOADING);
+        RideManager::requestSetTrackState(TrackState::ARRIVING);
+    }
+}
+
+bool isAtCycleStart() {
+    auto station_state = RideManager::getStationState();
+    auto lift_state = RideManager::getLiftState();
+    auto track_state = RideManager::getTrackState();
+
+    return station_state == StationState::HOLDING &&
+        lift_state == LiftState::STANDBY &&
+        track_state == TrackState::HOLDING;
+}
+
+void finishCycleIfComplete() {
+    if (!cycle_in_progress || !isAtCycleStart()) {
+        return;
+    }
+
+    cycle_in_progress = false;
+    if (!RideManager::getAutoCycling()) {
+        RideManager::requestSetRideMode(RideMode::IDLE);
     }
 }
 
@@ -73,37 +99,23 @@ void handleFault() {
 }
 
 void RideManager::loop() {
-    if(rideMode != lastRideMode) {
-        lastRideMode = rideMode;
-        WebServer::send_ride_mode(rideMode);
-    }
-
-    if(liftState != lastLiftState) {
-        lastLiftState = liftState;
-        WebServer::send_variable_state(to_string(WebVariable::LIFT_STATE), toString(liftState));
-    }
-
-    if(stationState != lastStationState) {
-        lastStationState = stationState;
-        WebServer::send_variable_state(to_string(WebVariable::STATION_STATE), toString(stationState));
-    }
-
-    if(trackState != lastTrackState) {
-        lastTrackState = trackState;
-        WebServer::send_variable_state(to_string(WebVariable::TRACK_STATE), toString(trackState));
-    }
-
-    switch (rideMode) {
+    switch (ride_mode) {
         case RideMode::IDLE:
             handleIdle();
             break;
         case RideMode::RUNNING:
             handleLift();
-            handleBlockTransitions(false);
+            finishCycleIfComplete();
+            if (ride_mode == RideMode::RUNNING) {
+                handleBlockTransitions(false);
+            }
             break;
         case RideMode::LAST_CYCLE:
             handleLift();
-            handleBlockTransitions(true);
+            finishCycleIfComplete();
+            if (ride_mode == RideMode::LAST_CYCLE) {
+                handleBlockTransitions(true);
+            }
             break;
         case RideMode::FAULT:
             handleFault();
@@ -112,25 +124,49 @@ void RideManager::loop() {
 }
 
 void RideManager::beginRide() {
-    rideMode = RideMode::RUNNING;
+    ride_mode = RideMode::RUNNING;
     Serial.println("Ride started");
 }
 
 void RideManager::emergencyStopRide() {
-    rideMode = RideMode::FAULT;
+    auto_cycling = false;
+    ride_mode = RideMode::FAULT;
     Serial.println("Ride emergency stopped");
 }
 
 void RideManager::requestStart() {
-    if (rideMode == RideMode::IDLE) {
+    if (ride_mode == RideMode::IDLE) {
+        auto_cycling = false;
+        cycle_in_progress = false;
         beginRide();
         Serial.println("Ride requested to start");
     }
 }
 
 void RideManager::requestStop() {
-    if (rideMode == RideMode::RUNNING) {
-        rideMode = RideMode::LAST_CYCLE;
+    if (ride_mode == RideMode::RUNNING) {
+        auto_cycling = false;
+        ride_mode = RideMode::LAST_CYCLE;
         Serial.println("Ride requested to stop");
     }
+}
+
+bool RideManager::toggleAutoCycling() {
+    if (ride_mode == RideMode::TESTING || ride_mode == RideMode::FAULT) {
+        return false;
+    }
+
+    auto_cycling = !auto_cycling;
+    if (auto_cycling) {
+        if (ride_mode == RideMode::IDLE) {
+            cycle_in_progress = false;
+            beginRide();
+        } else if (ride_mode == RideMode::LAST_CYCLE) {
+            ride_mode = RideMode::RUNNING;
+        }
+    } else if (ride_mode == RideMode::RUNNING) {
+        ride_mode = RideMode::LAST_CYCLE;
+    }
+
+    return true;
 }

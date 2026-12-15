@@ -9,45 +9,45 @@ void InputDeviceBase::isrWrapper(void* arg){
     }
 }
 
-InputDeviceBase::InputDeviceBase(pin_size_t pin, PinMode mode, bool invertInput, uint16_t maxHoldTime, uint16_t debounceTime, PinStatus interruptMode){
+InputDeviceBase::InputDeviceBase(pin_size_t pin, PinMode mode, bool invert_input, uint16_t max_hold_time, uint16_t debounce_time, PinStatus interrupt_mode){
     this->mode = mode;
     this->pin = pin;
-    this->invertInput = invertInput;
-    this->maxHoldTime = maxHoldTime;
-    this->debounceTime = debounceTime;
-    this->interruptMode = interruptMode;
+    this->invert_input = invert_input;
+    this->max_hold_time = max_hold_time;
+    this->debounce_time = debounce_time;
+    this->interrupt_mode = interrupt_mode;
 }
 
 void InputDeviceBase::setupPinConfig(){
     pinMode(pin, mode);
-    if(interruptMode != -1){
-        attachInterruptParam(digitalPinToInterrupt(pin), InputDeviceBase::isrWrapper, interruptMode, this);
+    if(interrupt_mode != -1){
+        attachInterruptParam(digitalPinToInterrupt(pin), InputDeviceBase::isrWrapper, interrupt_mode, this);
     }
 }
 
 void InputDeviceBase::update(){
     readSensor();
-    bool physicalState = physicalStateTemp ^ invertInput;
+    bool physical_state = physical_state_temp ^ invert_input;
 
-    uint32_t currentTime = millis();
+    uint32_t current_time = millis();
 
     // update last trigger time if the button has been pressed after being released
-    if(physicalState && lastReleaseTime > lastTriggerTime){
-        lastTriggerTime = currentTime;
-        logicalState = true;
+    if(physical_state && last_release_time > last_trigger_time){
+        last_trigger_time = current_time;
+        logical_state = true;
     }
 
-    if(!physicalState && currentTime - lastTriggerTime >= debounceTime){
-        lastReleaseTime = currentTime;
-        logicalState = false;
+    if(!physical_state && current_time - last_trigger_time >= debounce_time){
+        last_release_time = current_time;
+        logical_state = false;
     }
 
-    if(lastTriggerTime > lastReleaseTime){
+    if(last_trigger_time > last_release_time){
         //currently being pressed
-        if(currentTime - lastTriggerTime >= maxHoldTime && maxHoldTime > 0){
+        if(current_time - last_trigger_time >= max_hold_time && max_hold_time > 0){
             // if the button has been held for too long (i.e. stuck down or improperly wired), raise fault
             // mark the button as not pressed for safety.
-            logicalState = false;
+            logical_state = false;
             FaultManager::handleMaxButtonTimeExceeded();
         }
     }
@@ -55,28 +55,28 @@ void InputDeviceBase::update(){
 
 
 void InputDeviceBase::readSensor(){
-    if(didInterruptTrigger){
+    if(did_interrupt_trigger){
         // if the interrupt triggered, use its recorded state instead of reading the sensor again
-        didInterruptTrigger = false;
+        did_interrupt_trigger = false;
     }else{
         // only read state if the interrupt did not trigger
-        physicalStateTemp = digitalRead(pin) == HIGH;
+        physical_state_temp = digitalRead(pin) == HIGH;
     }
 }
 
 void InputDeviceBase::onInterrupt(){
-    switch(interruptMode){
+    switch(interrupt_mode){
         case CHANGE:
-            physicalStateTemp = digitalRead(pin) == HIGH;
+            physical_state_temp = digitalRead(pin) == HIGH;
             break;
         case FALLING:
-            physicalStateTemp = false;
+            physical_state_temp = false;
             break;
         case RISING:
-            physicalStateTemp = true;
+            physical_state_temp = true;
             break;
     }
-    didInterruptTrigger = true;
+    did_interrupt_trigger = true;
 }
 
 

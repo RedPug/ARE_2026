@@ -10,18 +10,18 @@ private:
     pin_size_t pin = 0;
     PinMode mode = INPUT;
 
-    PinStatus interruptMode = static_cast<PinStatus>(-1);
+    PinStatus interrupt_mode = static_cast<PinStatus>(-1);
 
-    volatile bool physicalStateTemp = 0;
-    bool logicalState = 0;
-    uint32_t lastTriggerTime = 0;
-    uint32_t lastReleaseTime = 0;
-    bool invertInput = false;
+    volatile bool physical_state_temp = 0;
+    bool logical_state = 0;
+    uint32_t last_trigger_time = 0;
+    uint32_t last_release_time = 0;
+    bool invert_input = false;
 
-    uint16_t maxHoldTime = 0;
-    uint16_t debounceTime = 0;
+    uint16_t max_hold_time = 0;
+    uint16_t debounce_time = 0;
 
-    volatile bool didInterruptTrigger = false;
+    volatile bool did_interrupt_trigger = false;
 
     static void isrWrapper(void* arg);
 
@@ -32,40 +32,40 @@ private:
 public:
     InputDeviceBase() = default;
 
-    InputDeviceBase(pin_size_t pin, PinMode mode, bool invertInput, uint16_t maxHoldTime, uint16_t debounceTime, PinStatus interruptMode = static_cast<PinStatus>(-1));
+    InputDeviceBase(pin_size_t pin, PinMode mode, bool invert_input, uint16_t max_hold_time, uint16_t debounce_time, PinStatus interrupt_mode = static_cast<PinStatus>(-1));
 
     void setupPinConfig();
 
     void update();
 
     bool getValue() const {
-        return logicalState;
+        return logical_state;
     }
 };
 
-constexpr bool isValidPin(pin_size_t pin, PinStatus interruptMode){
-    if(interruptMode != static_cast<PinStatus>(-1)){
+constexpr bool isValidPin(pin_size_t pin, PinStatus interrupt_mode){
+    if(interrupt_mode != static_cast<PinStatus>(-1)){
         return pin == 2 || pin == 3 || pin == 8 || pin == 12 || pin == 13;
     }else{
         return pin >= 2 && pin <= 13;
     }
 }
 
-constexpr bool isValidInterruptMode(PinStatus interruptMode){
-    return interruptMode == CHANGE || interruptMode == FALLING || interruptMode == RISING || interruptMode == static_cast<PinStatus>(-1);
+constexpr bool isValidInterruptMode(PinStatus interrupt_mode){
+    return interrupt_mode == CHANGE || interrupt_mode == FALLING || interrupt_mode == RISING || interrupt_mode == static_cast<PinStatus>(-1);
 }
 
 constexpr bool isValidPinMode(PinMode mode){
     return mode == INPUT || mode == INPUT_PULLUP;
 }
 
-template<pin_size_t PIN, PinMode MODE, PinStatus INTERRUPT_MODE = static_cast<PinStatus>(-1)>
+template<pin_size_t pin, PinMode mode, PinStatus interrupt_mode = static_cast<PinStatus>(-1)>
 class InputDevice : public InputDeviceBase {
-    static_assert(isValidPin(PIN, INTERRUPT_MODE), "Invalid pin number. Pins can only be 2-13, and interrupts are only allowed on pins 2, 3, 8, 12, and 13.");
-    static_assert(isValidInterruptMode(INTERRUPT_MODE), "Invalid interrupt mode");
-    static_assert(isValidPinMode(MODE), "Invalid pin mode. Must be INPUT or INPUT_PULLUP");
+    static_assert(isValidPin(pin, interrupt_mode), "Invalid pin number. Pins can only be 2-13, and interrupts are only allowed on pins 2, 3, 8, 12, and 13.");
+    static_assert(isValidInterruptMode(interrupt_mode), "Invalid interrupt mode");
+    static_assert(isValidPinMode(mode), "Invalid pin mode. Must be INPUT or INPUT_PULLUP");
 public:
-    InputDevice(bool invertInput = false, uint16_t maxHoldTime = 2000, uint16_t debounceTime = 50) : InputDeviceBase(PIN, MODE, invertInput, maxHoldTime, debounceTime, INTERRUPT_MODE) {}
+    InputDevice(bool invert_input = false, uint16_t max_hold_time = 2000, uint16_t debounce_time = 50) : InputDeviceBase(pin, mode, invert_input, max_hold_time, debounce_time, interrupt_mode) {}
 };
 
 class InputManager {

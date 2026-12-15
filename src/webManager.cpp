@@ -4,11 +4,12 @@
 #include "index.hpp"
 #include "settings.hpp"
 #include <rideManager.hpp>
+#include "faultManager.hpp"
 #include "testing.hpp"
 
 
 void onWebSocketEvent(
-    uint8_t clientNumber,
+    uint8_t client_number,
     WStype_t type,
     uint8_t* payload,
     size_t length
@@ -23,14 +24,62 @@ IPAddress gateway(192, 168, 4, 1);
 IPAddress subnet(255, 255, 255, 0);
 
 WiFiServer server(80);
-WebSocketsServer webSocketServer(81);
+WebSocketsServer web_socket_server(81);
 
-bool sendWebSocketMessage(const char* message, uint8_t clientNumber) {
-    if (clientNumber == BROADCAST_CLIENT) {
-        return webSocketServer.broadcastTXT(message);
+bool sendWebSocketMessage(const char* message, uint8_t client_number) {
+    if (client_number == broadcast_client) {
+        return web_socket_server.broadcastTXT(message);
     }
 
-    return webSocketServer.sendTXT(clientNumber, message);
+    return web_socket_server.sendTXT(client_number, message);
+}
+
+struct RideStateSnapshot {
+    RideMode ride_mode;
+    LiftState lift_state;
+    StationState station_state;
+    TrackState track_state;
+    bool auto_cycling;
+    FaultReason fault_reason;
+};
+
+RideStateSnapshot last_broadcast_ride_state{};
+bool has_broadcast_ride_state = false;
+
+RideStateSnapshot getRideStateSnapshot() {
+    return {
+        RideManager::getRideMode(),
+        RideManager::getLiftState(),
+        RideManager::getStationState(),
+        RideManager::getTrackState(),
+        RideManager::getAutoCycling(),
+        FaultManager::getCurrentFault().getReason()
+    };
+}
+
+bool rideStateChanged(const RideStateSnapshot& current) {
+    return !has_broadcast_ride_state ||
+        current.ride_mode != last_broadcast_ride_state.ride_mode ||
+        current.lift_state != last_broadcast_ride_state.lift_state ||
+        current.station_state != last_broadcast_ride_state.station_state ||
+        current.track_state != last_broadcast_ride_state.track_state ||
+        current.auto_cycling != last_broadcast_ride_state.auto_cycling ||
+        current.fault_reason != last_broadcast_ride_state.fault_reason;
+}
+
+void sendRideStateSnapshot(uint8_t client_number);
+void sendTestEvents(uint8_t client_number = broadcast_client);
+void sendTestConfirmation(const char* prompt, uint8_t client_number = broadcast_client);
+
+void broadcastRideStateChanges() {
+    const RideStateSnapshot current = getRideStateSnapshot();
+    if (!rideStateChanged(current)) {
+        return;
+    }
+
+    sendRideStateSnapshot(broadcast_client);
+    last_broadcast_ride_state = current;
+    has_broadcast_ride_state = true;
 }
 }
 
@@ -62,27 +111,27 @@ void WebServer::setup(){
 
     // Start the HTTP server for the dashboard and the WebSocket server for control.
     server.begin();
-    webSocketServer.begin();
-    webSocketServer.onEvent(onWebSocketEvent);
+    web_socket_server.begin();
+    web_socket_server.onEvent(onWebSocketEvent);
 }
 
 
 void sendResponse(
     WiFiClient& client,
-    const char* contentType,
+    const char* content_type,
     const char* body,
-    int statusCode = 200,
-    const char* statusText = "OK"
+    int status_code = 200,
+    const char* status_text = "OK"
 ) {
     size_t len = strlen(body);
 
     client.print("HTTP/1.1 ");
-    client.print(statusCode);
+    client.print(status_code);
     client.print(" ");
-    client.println(statusText);
+    client.println(status_text);
 
     client.print("Content-Type: ");
-    client.println(contentType);
+    client.println(content_type);
 
     client.print("Content-Length: ");
     client.println(len);
@@ -93,85 +142,24 @@ void sendResponse(
     client.write((const uint8_t*)body, len);
 }
 
-void WebServer::send_variable_state(const char* variable_name, const char* state, uint8_t clientNumber) {
-    char json[128];
+void WebServer::sendRideStateSnapshot(uint8_t client_number) {
+    const RideStateSnapshot state = getRideStateSnapshot();
+    char json[192];
     snprintf_P(
         json,
         sizeof(json),
-        PSTR("{\"type\":\"status\",\"variable\":\"%s\",\"state\":\"%s\"}"),
-        variable_name,
-        state
+        PSTR("{\"type\":\"state_update\",\"ride_mode\":\"%s\",\"auto_cycling\":%s,\"lift_state\":\"%s\",\"station_state\":\"%s\",\"track_state\":\"%s\",\"fault\":\"%s\"}"),
+        toString(state.ride_mode),
+        state.auto_cycling ? "true" : "false",
+        toString(state.lift_state),
+        toString(state.station_state),
+        toString(state.track_state),
+        toString(state.fault_reason)
     );
-
-    sendWebSocketMessage(json, clientNumber);
+    sendWebSocketMessage(json, client_number);
 }
 
-void WebServer::send_variable_state(const char* variable_name, bool state, uint8_t clientNumber) {
-    char json[64];
-    snprintf_P(
-        json,
-        sizeof(json),
-        PSTR("{\"type\":\"status\",\"variable\":\"%s\",\"state\":%s}"),
-        variable_name,
-        state ? "true" : "false"
-    );
-    sendWebSocketMessage(json, clientNumber);
-}
-
-void WebServer::send_variable_state(const char* variable_name, int state, uint8_t clientNumber) {
-    char json[64];
-    snprintf_P(
-        json,
-        sizeof(json),
-        PSTR("{\"type\":\"status\",\"variable\":\"%s\",\"state\":%d}"),
-        variable_name,
-        state
-    );
-    sendWebSocketMessage(json, clientNumber);
-}
-
-void WebServer::send_ride_mode(RideMode mode, uint8_t clientNumber) {
-    char json[64];
-    snprintf_P(
-        json,
-        sizeof(json),
-        PSTR("{\"type\":\"ride_mode\",\"mode\":\"%s\"}"),
-        toString(mode)
-    );
-    sendWebSocketMessage(json, clientNumber);
-}
-
-void WebServer::send_fault(const char* message, uint8_t clientNumber) {
-    char json[128];
-    snprintf_P(
-        json,
-        sizeof(json),
-        PSTR("{\"type\":\"fault\",\"message\":\"%s\"}"),
-        message
-    );
-    sendWebSocketMessage(json, clientNumber);
-}
-
-void WebServer::sendRideStates(uint8_t clientNumber) {
-    send_ride_mode(RideManager::rideMode, clientNumber);
-    send_variable_state(
-        to_string(WebVariable::LIFT_STATE),
-        toString(RideManager::liftState),
-        clientNumber
-    );
-    send_variable_state(
-        to_string(WebVariable::STATION_STATE),
-        toString(RideManager::stationState),
-        clientNumber
-    );
-    send_variable_state(
-        to_string(WebVariable::TRACK_STATE),
-        toString(RideManager::trackState),
-        clientNumber
-    );
-}
-
-void WebServer::sendTestEvents(uint8_t clientNumber) {
+void WebServer::sendTestEvents(uint8_t client_number) {
     String json;
     json.reserve(1024);
     json = F("{\"type\":\"test_events\",\"events\":[");
@@ -208,10 +196,10 @@ void WebServer::sendTestEvents(uint8_t clientNumber) {
     }
 
     json += F("]}");
-    sendWebSocketMessage(json.c_str(), clientNumber);
+    sendWebSocketMessage(json.c_str(), client_number);
 }
 
-void WebServer::sendTestConfirmation(const char* prompt, uint8_t clientNumber) {
+void WebServer::sendTestConfirmation(const char* prompt, uint8_t client_number) {
     const auto temp = PSTR("{\"type\":\"test_confirmation\",\"prompt\":\"%s\"}");
     char json[sizeof(prompt) + sizeof(temp)];
     snprintf_P(
@@ -220,18 +208,18 @@ void WebServer::sendTestConfirmation(const char* prompt, uint8_t clientNumber) {
         temp,
         prompt
     );
-    sendWebSocketMessage(json, clientNumber);
+    sendWebSocketMessage(json, client_number);
 }
 
 void onWebSocketEvent(
-    uint8_t clientNumber,
+    uint8_t client_number,
     WStype_t type,
     uint8_t* payload,
     size_t length
 ) {
     if (type == WStype_CONNECTED) {
-        WebServer::sendRideStates(clientNumber);
-        WebServer::sendTestEvents(clientNumber);
+        WebServer::sendRideStateSnapshot(client_number);
+        WebServer::sendTestEvents(client_number);
         return;
     }
 
@@ -250,11 +238,17 @@ void onWebSocketEvent(
         return;
     }
 
+    if (message.indexOf("\"action\":\"toggle_auto\"") >= 0) {
+        if (RideManager::toggleAutoCycling()) {
+            return;
+        }
+    }
+
     if (message.indexOf("\"action\":\"start_test_event\"") >= 0) {
-        int indexPosition = message.indexOf("\"index\":");
-        if (indexPosition >= 0) {
-            String indexText = message.substring(indexPosition + 8);
-            size_t index = static_cast<size_t>(indexText.toInt());
+        int index_position = message.indexOf("\"index\":");
+        if (index_position >= 0) {
+            String index_text = message.substring(index_position + 8);
+            size_t index = static_cast<size_t>(index_text.toInt());
             if (TestHandler::startEvent(index)) {
                 WebServer::sendTestEvents();
                 return;
@@ -271,11 +265,11 @@ void onWebSocketEvent(
 
     WebServer::sendWebSocketMessage(
         "{\"type\":\"error\",\"message\":\"Invalid command\"}",
-        clientNumber
+        client_number
     );
 }
 
-bool handle_http_request(WiFiClient client, String& method, String& path){
+bool handleHttpRequest(WiFiClient client, String& method, String& path){
     if (path == "/" && method == "GET") {
         // send the webpage
         client.println(F("HTTP/1.1 200 OK"));
@@ -283,7 +277,7 @@ bool handle_http_request(WiFiClient client, String& method, String& path){
         client.println(F("Connection: close"));
         client.println();
 
-        client.write((const uint8_t*)DASHBOARD_HTML, strlen(DASHBOARD_HTML));
+        client.write((const uint8_t*)dashboard_html, strlen(dashboard_html));
 
         return true;
     }
@@ -293,7 +287,8 @@ bool handle_http_request(WiFiClient client, String& method, String& path){
 
 void WebServer::loop(){
     // websockets handles messages through callbacks. It only needs to loop
-    webSocketServer.loop();
+    web_socket_server.loop();
+    broadcastRideStateChanges();
 
     char prompt[255];
     if (TestHandler::takeCompletionPrompt(prompt, sizeof(prompt))) {
@@ -311,19 +306,19 @@ void WebServer::loop(){
     String path = "";
 
     // Read request line
-    String requestLine = client.readStringUntil('\n');
-    requestLine.trim();
+    String request_line = client.readStringUntil('\n');
+    request_line.trim();
 
     Serial.print("Request: ");
-    Serial.println(requestLine);
+    Serial.println(request_line);
 
     // Parse method and path
-    int firstSpace = requestLine.indexOf(' ');
-    int secondSpace = requestLine.indexOf(' ', firstSpace + 1);
+    int first_space = request_line.indexOf(' ');
+    int second_space = request_line.indexOf(' ', first_space + 1);
 
-    if (firstSpace > 0 && secondSpace > firstSpace) {
-        method = requestLine.substring(0, firstSpace);
-        path = requestLine.substring(firstSpace + 1, secondSpace);
+    if (first_space > 0 && second_space > first_space) {
+        method = request_line.substring(0, first_space);
+        path = request_line.substring(first_space + 1, second_space);
     }
 
     Serial.print("Method: ");
@@ -345,7 +340,7 @@ void WebServer::loop(){
     // Route handling
     // ======================================
 
-    if(!handle_http_request(client, method, path)){
+    if(!handleHttpRequest(client, method, path)){
 
         client.println("HTTP/1.1 404 Not Found");
         client.println("Content-Type: text/plain");

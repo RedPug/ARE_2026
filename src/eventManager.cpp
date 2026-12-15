@@ -14,34 +14,38 @@ void EventManager::setup() {
 }
 
 void EventManager::loop() {
-    if(RideManager::stationState == StationState::DEPARTING) {
+    auto station_state = RideManager::getStationState();
+    auto lift_state = RideManager::getLiftState();
+    auto track_state = RideManager::getTrackState();
+
+    if(station_state == StationState::DEPARTING) {
         setStationTimer(millis() + 5000, StationState::EMPTY);
-    }else if(RideManager::stationState == StationState::ARRIVING) {
+    }else if(station_state == StationState::ARRIVING) {
         setStationTimer(millis() + 5000, StationState::HOLDING);
     }
 
-    if(RideManager::liftState == LiftState::RAISING) {
+    if(lift_state == LiftState::RAISING) {
         setLiftTimer(millis() + 8000, LiftState::RAISED);
-    }else if(RideManager::liftState == LiftState::UNLOADING) {
+    }else if(lift_state == LiftState::UNLOADING) {
         setLiftTimer(millis() + 5000, LiftState::UNLOADED);
-    }else if(RideManager::liftState == LiftState::LOWERING) {
+    }else if(lift_state == LiftState::LOWERING) {
         setLiftTimer(millis() + 8000, LiftState::LOWERED);
     }
 
-    if(RideManager::trackState == TrackState::ARRIVING) {
+    if(track_state == TrackState::ARRIVING) {
         setTrackTimer(millis() + 5000, TrackState::HOLDING);
-    }else if(RideManager::trackState == TrackState::DEPARTING) {
+    }else if(track_state == TrackState::DEPARTING) {
         setTrackTimer(millis() + 5000, TrackState::EMPTY);
     }
 
 
-    if (station_timer.isActive() && station_timer.getExpectedState() == RideManager::stationState){
+    if (station_timer.isActive() && station_timer.getExpectedState() == station_state){
         station_timer.reset();
     }
-    if (lift_timer.isActive() && lift_timer.getExpectedState() == RideManager::liftState){
+    if (lift_timer.isActive() && lift_timer.getExpectedState() == lift_state){
         lift_timer.reset();
     }
-    if (track_timer.isActive() && track_timer.getExpectedState() == RideManager::trackState){
+    if (track_timer.isActive() && track_timer.getExpectedState() == track_state){
         track_timer.reset();
     }
 

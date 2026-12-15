@@ -78,12 +78,12 @@ private:
     int timestamp;
 
 public:
-    static const Fault& noneFault;
+    static const Fault& none_fault;
 
 
     Fault() : reason(FaultReason::NONE), timestamp(millis()) {}
-    Fault(FaultReason t) : reason(t), timestamp(millis()) {}
-    Fault(FaultReason t, int ts) : reason(t), timestamp(ts) {}
+    Fault(FaultReason fault_reason) : reason(fault_reason), timestamp(millis()) {}
+    Fault(FaultReason fault_reason, int time_stamp) : reason(fault_reason), timestamp(time_stamp) {}
 
     Fault(const Fault& other) : reason(other.reason), timestamp(other.timestamp) {}
 
@@ -102,8 +102,8 @@ public:
 
 class FaultManager {
 private:
-    static Fault faultHistory[MAX_FAULT_HISTORY];
-    static int faultCount;
+    static Fault fault_history[max_fault_history];
+    static int fault_count;
 
 public:
     static void setup();
@@ -113,8 +113,8 @@ public:
     static void clearFaultHistory();
     static const Fault& getCurrentFault();
     static const Fault& getFaultHistory(int index);
-    static int getFaultCount(){return faultCount;}
-    static bool hasFault(){return faultCount > 0;}
+    static int getFaultCount(){return fault_count;}
+    static bool hasFault(){return fault_count > 0;}
 
     static FaultBehavior getFaultBehavior();
 

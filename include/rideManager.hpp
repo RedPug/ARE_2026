@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "faultManager.hpp"
+
 enum class RideMode {
     IDLE,
     RUNNING,
@@ -18,7 +20,6 @@ enum class StationState {
     HOLDING,
     DEPARTING,
     TEST_BRAKE_DOWN,
-    TEST_BRAKE_UP,
     TEST_COMPLETE,
 };
 
@@ -32,7 +33,6 @@ enum class LiftState {
     UNLOADED,
     LOWERING,
     LOWERED,
-    TEST_LOCK,
     TEST_UNLOCK,
     TEST_RAISE,
     TEST_LOWER,
@@ -46,42 +46,90 @@ enum class TrackState {
     HOLDING,
     DEPARTING,
     TEST_BRAKE_DOWN,
-    TEST_BRAKE_UP,
     TEST_COMPLETE,
 };
 
-namespace RideManager {
-    extern RideMode rideMode;
+class RideManager {
+private:
+    static RideMode ride_mode;
+    static bool auto_cycling;
 
-    extern LiftState liftState;
-    extern StationState stationState;
-    extern TrackState trackState;
+    static LiftState lift_state;
+    static StationState station_state;
+    static TrackState track_state;
 
-void setup();
+public:
+    static void setup();
 
-void loop();
+    static void loop();
 
-void beginRide();
+    static void beginRide();
 
-void emergencyStopRide();
+    static void emergencyStopRide();
 
-void requestStart();
+    static void requestStart();
 
-void requestStop();
+    static void requestStop();
 
-inline void requestSetLiftState(LiftState state){
-    liftState = state;
-}
+    static bool toggleAutoCycling();
 
-inline void requestSetStationState(StationState state){
-    stationState = state;
-}
+    static inline bool requestSetLiftState(LiftState state){
+        lift_state = state;
+        return true;
+    }
 
-inline void requestSetTrackState(TrackState state){
-    trackState = state;
-}
+    static inline LiftState getLiftState() {
+        return lift_state;
+    }
 
-}
+    static inline bool requestSetStationState(StationState state){
+        station_state = state;
+        return true;
+    }
+
+    static inline StationState getStationState() {
+        return station_state;
+    }
+
+    static inline bool requestSetTrackState(TrackState state){
+        track_state = state;
+        return true;
+    }
+
+    static inline TrackState getTrackState() {
+        return track_state;
+    }
+
+    static inline bool requestSetRideMode(RideMode mode){
+        if(mode == RideMode::FAULT){
+            ride_mode = mode;
+            return true;
+        }
+
+        if(ride_mode == RideMode::FAULT){
+            if(FaultManager::getFaultCount() > 0){
+                return false;
+            }
+        }
+
+        ride_mode = mode;
+        return true;
+    }
+
+    static inline RideMode getRideMode() {
+        return ride_mode;
+    }
+
+    static inline bool getAutoCycling() {
+        return auto_cycling;
+    }
+
+    static inline bool setAutoCycling(bool enabled) {
+        auto_cycling = enabled;
+        return true;
+    }
+
+};
 
 constexpr const char* toString(RideMode mode){
     switch(mode){
@@ -96,7 +144,7 @@ constexpr const char* toString(RideMode mode){
         case RideMode::TESTING:
             return "testing";
     }
-}
+};
 
 constexpr const char* toString(LiftState state){
     switch(state){
@@ -118,8 +166,6 @@ constexpr const char* toString(LiftState state){
             return "lowering";
         case LiftState::LOWERED:
             return "lowered";
-        case LiftState::TEST_LOCK:
-            return "test_lock";
         case LiftState::TEST_UNLOCK:
             return "test_unlock";
         case LiftState::TEST_RAISE:
@@ -127,7 +173,7 @@ constexpr const char* toString(LiftState state){
         case LiftState::TEST_LOWER:
             return "test_lower";
     }
-}
+};
 
 constexpr const char* toString(StationState state){
     switch(state){
@@ -141,10 +187,8 @@ constexpr const char* toString(StationState state){
             return "departing";
         case StationState::TEST_BRAKE_DOWN:
             return "test_brake_down";
-        case StationState::TEST_BRAKE_UP:
-            return "test_brake_up";
     }
-}
+};
 
 constexpr const char* toString(TrackState state){
     switch(state){
@@ -160,7 +204,5 @@ constexpr const char* toString(TrackState state){
             return "departing";
         case TrackState::TEST_BRAKE_DOWN:
             return "test_brake_down";
-        case TrackState::TEST_BRAKE_UP:
-            return "test_brake_up";
     }
-}
+};

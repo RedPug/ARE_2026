@@ -42,13 +42,30 @@ h1 {
 
 #pane-container {
     display: flex;
-    flex-direction: row;
+    align-items: stretch;
     justify-content: center;
     gap: 2rem;
+    width: min(100%, 900px);
+    margin: 0 auto;
 }
 
-.mode-indicator,
-.status-indicator {
+.panel {
+    border: 1px solid var(--gray-200);
+    border-radius: 1rem;
+    background: var(--white);
+    box-shadow: var(--shadow);
+    padding: 1.25rem;
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.panel h2 {
+    margin: 0 0 1rem;
+    color: var(--blue-900);
+    font-size: 1.3rem;
+}
+
+.mode-indicator {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -56,22 +73,17 @@ h1 {
     min-height: 3.25rem;
     margin-bottom: 0.8rem;
     padding: 0.9rem 1.1rem;
-    border: 1px solid var(--gray-200);
     border-radius: 0.85rem;
+    border: 1px solid var(--gray-200);
     background: var(--white);
-    box-shadow: var(--shadow);
     text-align: left;
 }
 
 .mode-indicator{
-    width: 300px;
-}
-.status-indicator{
-    width: 200px;
+    width: 100%;
 }
 
-.mode-indicator span:first-child,
-.status-label {
+.mode-indicator span:first-child {
     color: var(--gray-600);
     font-weight: 600;
 }
@@ -83,33 +95,6 @@ h1 {
 
 #fault_indicator {
     border-left: 4px solid var(--blue-500);
-}
-
-#status-indicator-container {
-    width: min(100%, 700px);
-    margin-top: 1.5rem;
-}
-
-.status-light {
-    width: 1rem;
-    height: 1rem;
-    flex: 0 0 auto;
-    border: 3px solid var(--gray-200);
-    border-radius: 50%;
-    background: var(--gray-600);
-    box-shadow: 0 0 0 3px var(--gray-100);
-}
-
-.status-light.on {
-    border-color: #b7e4c7;
-    background: #2e9d61;
-    box-shadow: 0 0 0 3px #e6f7ed;
-}
-
-.status-light.off {
-    border-color: #f5c2c7;
-    background: #d64550;
-    box-shadow: 0 0 0 3px #fff0f1;
 }
 
 button {
@@ -126,10 +111,18 @@ button {
     transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
-button:hover {
+button:hover:not(:disabled) {
     background: var(--blue-900);
     box-shadow: 0 6px 14px rgba(29, 95, 167, 0.3);
     transform: translateY(-1px);
+}
+
+button:disabled {
+    border-color: #aab2bd;
+    background: #aab2bd;
+    box-shadow: none;
+    cursor: not-allowed;
+    opacity: 0.6;
 }
 
 button:active {
@@ -142,12 +135,82 @@ button:focus-visible {
     outline-offset: 3px;
 }
 
+#manual-controls {
+    width: 100%;
+}
+
+#manual-controls h3 {
+    margin: 0 0 0.75rem;
+    color: var(--gray-600);
+    font-size: 1rem;
+}
+
+.manual-control-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.manual-control-buttons button {
+    width: 100%;
+    margin: 0;
+}
+
+#control-status {
+    min-height: 1em;
+    margin: 0.5rem 0 0;
+    color: var(--gray-600);
+}
+
+#control-buttons {
+    display: flex;
+    flex-direction: column;
+}
+
+#control-buttons > button {
+    width: 100%;
+    margin: 0.5rem 0 0;
+}
+
+.control-divider {
+    width: 100%;
+    margin: 1rem 0 0.5rem;
+    border: 0;
+    border-top: 1px solid var(--gray-200);
+}
+
+#auto-cycle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+}
+
+#auto-cycle.is-on {
+    border-color: #287a4b;
+    background: #287a4b;
+}
+
+.auto-indicator {
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 2px solid rgba(255, 255, 255, 0.8);
+    border-radius: 50%;
+}
+
+.auto-indicator.on {
+    background: #b7e4c7;
+    box-shadow: 0 0 0 3px rgba(183, 228, 199, 0.25);
+}
+
+.auto-indicator.off {
+    background: #aab2bd;
+}
+
 #test-controls {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    width: 300px;
-    margin-top: 1.5rem;
 }
 
 #test-controls label {
@@ -197,8 +260,11 @@ button:focus-visible {
         padding: 1.25rem;
     }
 
-    .mode-indicator,
-    .status-indicator {
+    #pane-container {
+        flex-direction: column;
+    }
+
+    .panel {
         padding: 0.8rem 0.9rem;
     }
 }

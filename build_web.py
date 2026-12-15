@@ -45,7 +45,7 @@ def compile_assets(env):
     with open(header_path, 'w', encoding='utf-8') as header_file:
         header_file.write("#pragma once\n")
 
-        header_file.write('const char DASHBOARD_HTML[] PROGMEM = R"=====(\n')
+        header_file.write('const char dashboard_html[] PROGMEM = R"=====(\n')
         header_file.write(minified_content)
         header_file.write('\n)=====";')
 

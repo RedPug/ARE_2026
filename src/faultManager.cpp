@@ -2,57 +2,57 @@
 #include "rideManager.hpp"
 #include "settings.hpp"
 
-Fault FaultManager::faultHistory[MAX_FAULT_HISTORY];
-int FaultManager::faultCount = 0;
+Fault FaultManager::fault_history[max_fault_history];
+int FaultManager::fault_count = 0;
 
-static const Fault actualNoneFault(FaultReason::NONE, 0);
-const Fault& Fault::noneFault = actualNoneFault;
+static const Fault actual_none_fault(FaultReason::NONE, 0);
+const Fault& Fault::none_fault = actual_none_fault;
 
 void FaultManager::setup() {
-    faultCount = 0;
+    fault_count = 0;
 }
 
 void FaultManager::loop() {
-    if (faultCount > 0) {
-        RideManager::rideMode = RideMode::FAULT;
+    if (fault_count > 0) {
+        RideManager::requestSetRideMode(RideMode::FAULT);
     }
 }
 
 void FaultManager::addFault(Fault fault) {
-    if (faultCount < MAX_FAULT_HISTORY) {
-        faultHistory[faultCount] = fault;
-        faultCount++;
+    if (fault_count < max_fault_history) {
+        fault_history[fault_count] = fault;
+        fault_count++;
     } else {
-        for (int i = 0; i < MAX_FAULT_HISTORY - 1; i++) {
-            faultHistory[i] = faultHistory[i + 1];
+        for (int i = 0; i < max_fault_history - 1; i++) {
+            fault_history[i] = fault_history[i + 1];
         }
-        faultHistory[MAX_FAULT_HISTORY - 1] = fault;
+        fault_history[max_fault_history - 1] = fault;
     }
 }
 
 void FaultManager::acknowledgeFault() {
-    if (faultCount > 0) {
-        faultCount--;
+    if (fault_count > 0) {
+        fault_count--;
     }
 }
 
 void FaultManager::clearFaultHistory() {
-    faultCount = 0;
+    fault_count = 0;
 }
 
 const Fault& FaultManager::getCurrentFault() {
-    if (faultCount > 0) {
-        return faultHistory[faultCount - 1];
+    if (fault_count > 0) {
+        return fault_history[fault_count - 1];
     }
 
-    return Fault::noneFault;
+    return Fault::none_fault;
 }
 
 const Fault& FaultManager::getFaultHistory(int index) {
-    if (index >= 0 && index < faultCount) {
-        return faultHistory[index];
+    if (index >= 0 && index < fault_count) {
+        return fault_history[index];
     }
-    return Fault::noneFault;
+    return Fault::none_fault;
 }
 
 void FaultManager::handleStationTimeout() {
@@ -72,10 +72,10 @@ void FaultManager::handleMaxButtonTimeExceeded() {
 }
 
 FaultBehavior FaultManager::getFaultBehavior() {
-    FaultBehavior maxSeverity = FaultBehavior::NONE;
-    for (int i = 0; i < faultCount; i++) {
-        FaultBehavior severity = faultHistory[i].getBehavior();
-        maxSeverity = maxSeverity | severity;
+    FaultBehavior max_severity = FaultBehavior::NONE;
+    for (int i = 0; i < fault_count; i++) {
+        FaultBehavior severity = fault_history[i].getBehavior();
+        max_severity = max_severity | severity;
     }
-    return maxSeverity;
+    return max_severity;
 }

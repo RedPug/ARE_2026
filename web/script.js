@@ -5,22 +5,26 @@ let timeElement;
 const reconnectDelay = 2000;
 
 let lastSelectedTestEventIndex = null;
+let testEventIndexes = {};
+let currentRideMode = null;
+let autoCycleEnabled = false;
+let autoCycleStateKnown = false;
 
-const statusIndicators = [
-    {label: 'Builtin LED', variable_id: 'led-status', element_id: 'led-status'},
-]
+const manualControls = [
+    {buttonId: 'lower-station-brakes', eventLabel: 'Station Brake Down'},
+    {buttonId: 'lower-main-brakes', eventLabel: 'Track Brake Down'},
+    {buttonId: 'unlock-lift', eventLabel: 'Lift Unlock'},
+    {buttonId: 'raise-lift', eventLabel: 'Lift Raise'},
+    {buttonId: 'lower-lift', eventLabel: 'Lift Lower'},
+];
 
-const statusVariableToElementMap = {};
-
-for (const indicator of statusIndicators) {
-    statusVariableToElementMap[indicator.variable_id] = indicator.element_id;
-}
-
-function resetStatusIndicators() {
-    for (const indicator of statusIndicators) {
-        const element = document.getElementById(indicator.element_id);
-        if (element) {
-            element.querySelector('.status-light').className = 'status-light';
+function updateManualControlAvailability() {
+    const isTesting = currentRideMode === 'testing' && socket && socket.readyState === WebSocket.OPEN;
+    for (const control of manualControls) {
+        const button = document.getElementById(control.buttonId);
+        if (button) {
+            button.disabled = !isTesting ||
+                !Object.prototype.hasOwnProperty.call(testEventIndexes, control.eventLabel);
         }
     }
 }
@@ -69,7 +73,12 @@ function connectSocket() {
         if (statusElement) {
             statusElement.textContent = 'Disconnected';
         }
-        resetStatusIndicators();
+        autoCycleStateKnown = false;
+        const autoButton = document.getElementById('auto-cycle');
+        if (autoButton) {
+            autoButton.disabled = true;
+        }
+        updateManualControlAvailability();
         scheduleReconnect();
     });
 
@@ -86,51 +95,48 @@ function handleSocketMessage(event) {
     } else if (message.type === 'test_confirmation') {
         showTestConfirmation(message.prompt);
 
+    } else if (message.type === 'error') {
+        const status = document.getElementById('control-status');
+        if (status) {
+            status.textContent = message.message || 'The command was rejected.';
+        }
+
+    } else if (message.type === 'state_update') {
+        renderStateUpdate(message);
+
     } else if (message.type === 'time' && timeElement) {
         timeElement.textContent = `Arduino time: ${message.millis} ms`;
 
-    }else if (message.type === 'status') {
-        // map variable name to element id
-        const indicator = document.getElementById(statusVariableToElementMap[message.variable]);
-        if (indicator) {
-            indicator.querySelector('.status-light').className = message.state ? 'status-light on' : 'status-light off';
-        }else{
-            if(message.variable === 'lift-state') {
-                const liftStateStatusElement = document.getElementById('lift-state-status');
-                if (liftStateStatusElement) {
-                    liftStateStatusElement.textContent = message.state;
-                }
-            } else if(message.variable === 'station-state') {
-                const stationStateStatusElement = document.getElementById('station-state-status');
-                if (stationStateStatusElement) {
-                    stationStateStatusElement.textContent = message.state;
-                }
-            } else if(message.variable === 'track-state') {
-                const trackStateStatusElement = document.getElementById('track-state-status');
-                if (trackStateStatusElement) {
-                    trackStateStatusElement.textContent = message.state;
-                }
-            }
-        }
+    }
+}
 
-    } else if (message.type === 'fault') {
-        const faultStatusElement = document.getElementById('fault-status');
-        if (faultStatusElement) {
-            if (message.message && message.message !== 'cleared') {
-                faultStatusElement.textContent = message.message;
-                faultStatusElement.style.color = 'red';
-            } else {
-                faultStatusElement.textContent = 'None';
-                faultStatusElement.style.color = 'black';
-            }
-        }
+function renderStateUpdate(state) {
+    currentRideMode = state.ride_mode;
+    autoCycleEnabled = state.auto_cycling;
+    autoCycleStateKnown = true;
 
-    }else if (message.type == 'ride_mode') {
-        const rideModeStatusElement = document.getElementById('ride-mode-status');
-        if (rideModeStatusElement) {
-            rideModeStatusElement.textContent = message.mode;
+    const stateElements = {
+        ride_mode: 'ride-mode-status',
+        lift_state: 'lift-state-status',
+        station_state: 'station-state-status',
+        track_state: 'track-state-status'
+    };
+    for (const [variable, elementId] of Object.entries(stateElements)) {
+        const element = document.getElementById(elementId);
+        if (element) {
+            element.textContent = state[variable];
         }
     }
+
+    const faultStatusElement = document.getElementById('fault-status');
+    if (faultStatusElement) {
+        const hasFault = state.fault && state.fault !== 'none';
+        faultStatusElement.textContent = hasFault ? state.fault : 'None';
+        faultStatusElement.style.color = hasFault ? 'red' : 'black';
+    }
+
+    updateManualControlAvailability();
+    updateAutoCycleIndicator();
 }
 
 function sendSocketMessage(message) {
@@ -143,8 +149,21 @@ function sendSocketMessage(message) {
     return true;
 }
 
-function sendLedState(state) {
-    sendSocketMessage({ action: 'led', state });
+function updateAutoCycleIndicator() {
+    const button = document.getElementById('auto-cycle');
+    const indicator = document.getElementById('auto-cycle-indicator');
+    const status = document.getElementById('auto-cycle-status');
+    if (!button || !indicator || !status) {
+        return;
+    }
+
+    button.disabled = !autoCycleStateKnown ||
+        currentRideMode === 'testing' ||
+        currentRideMode === 'fault';
+    button.setAttribute('aria-pressed', String(autoCycleEnabled));
+    button.classList.toggle('is-on', autoCycleEnabled);
+    indicator.className = `auto-indicator ${autoCycleEnabled ? 'on' : 'off'}`;
+    status.textContent = autoCycleEnabled ? 'On' : 'Off';
 }
 
 function renderTestEvents(events) {
@@ -153,15 +172,37 @@ function renderTestEvents(events) {
         return;
     }
 
+    testEventIndexes = {};
     select.replaceChildren();
     for (const testEvent of events) {
+        testEventIndexes[testEvent.label] = Number(testEvent.index);
         const option = document.createElement('option');
         option.value = testEvent.index;
         option.textContent = testEvent.label;
         select.appendChild(option);
     }
 
+    updateManualControlAvailability();
+
     select.value = lastSelectedTestEventIndex !== null ? lastSelectedTestEventIndex : '';
+}
+
+function startManualControl(eventLabel) {
+    const status = document.getElementById('control-status');
+    if (!Object.prototype.hasOwnProperty.call(testEventIndexes, eventLabel)) {
+        if (status) {
+            status.textContent = `Manual control unavailable: ${eventLabel} event was not provided.`;
+        }
+        return;
+    }
+
+    const sent = sendSocketMessage({
+        action: 'start_test_event',
+        index: testEventIndexes[eventLabel]
+    });
+    if (status) {
+        status.textContent = sent ? `${eventLabel} command sent.` : 'Not connected; command was not sent.';
+    }
 }
 
 function showTestConfirmation(prompt) {
@@ -182,38 +223,21 @@ function hideTestConfirmation() {
     }
 }
 
-function addStatusIndicator(container_id, id, variableName) {
-    const container = document.getElementById(container_id);
-    if (!container) return;
-
-    const indicator = document.createElement('div');
-    indicator.id = id;
-    indicator.className = 'status-indicator';
-    container.appendChild(indicator);
-
-    const label = document.createElement('span');
-    label.textContent = variableName;
-    label.className = 'status-label';
-    indicator.appendChild(label);
-
-    const status = document.createElement('div');
-    status.className = 'status-light';
-    indicator.appendChild(status);
-}
-
 window.addEventListener('DOMContentLoaded', () => {
     statusElement = document.getElementById('status');
     timeElement = document.getElementById('time');
-    document.getElementById('led-on').addEventListener('click', () => {
-        sendLedState(true);
-    });
-    document.getElementById('led-off').addEventListener('click', () => {
-        sendLedState(false);
-    });
-
     document.getElementById('begin_cycle').addEventListener('click', () => {
         sendSocketMessage({ action: 'request_start' });
     });
+    document.getElementById('auto-cycle').addEventListener('click', () => {
+        sendSocketMessage({ action: 'toggle_auto' });
+    });
+
+    for (const control of manualControls) {
+        document.getElementById(control.buttonId).addEventListener('click', () => {
+            startManualControl(control.eventLabel);
+        });
+    }
 
     document.getElementById('start-test-event').addEventListener('click', () => {
         lastSelectedTestEventIndex = document.getElementById('test-event-select').value;
@@ -244,10 +268,6 @@ window.addEventListener('DOMContentLoaded', () => {
         });
         hideTestConfirmation();
     });
-
-    for (const indicator of statusIndicators) {
-        addStatusIndicator('status-indicator-container', indicator.element_id, indicator.label);
-    }
 
     connectSocket();
 });

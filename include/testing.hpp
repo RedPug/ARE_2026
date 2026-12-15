@@ -27,14 +27,11 @@ struct TestEvent {
 
 class TestHandler {
     inline static TestEvent all_events[] = {
-        {LiftState::TEST_LOCK, PSTR("Lift Lock"), PSTR("lift is locked"), true},
         {LiftState::TEST_UNLOCK, PSTR("Lift Unlock"), PSTR("lift is unlocked"), true},
         {LiftState::TEST_RAISE, PSTR("Lift Raise"), PSTR("lift has raised")},
         {LiftState::TEST_LOWER, PSTR("Lift Lower"), PSTR("lift has lowered")},
         {StationState::TEST_BRAKE_DOWN, PSTR("Station Brake Down"), PSTR("station brake is down"), true},
-        {StationState::TEST_BRAKE_UP, PSTR("Station Brake Up"), PSTR("station brake is up"), true},
         {TrackState::TEST_BRAKE_DOWN, PSTR("Track Brake Down"), PSTR("track brake is down"), true},
-        {TrackState::TEST_BRAKE_UP, PSTR("Track Brake Up"), PSTR("track brake is up"), true}
     };
 
     inline static TestEvent* current_event = nullptr;
@@ -73,7 +70,7 @@ public:
         current_event->is_confirmed = false;
         confirmation_prompt_sent = false;
 
-        RideManager::rideMode = RideMode::TESTING;
+        RideManager::requestSetRideMode(RideMode::TESTING);
 
         EventManager::setTestTimer(millis() + 1000);
 
@@ -128,17 +125,17 @@ public:
                 using T = decltype(state);
 
                 if constexpr (std::is_same_v<T, StationState>) {
-                    if (RideManager::stationState == StationState::TEST_COMPLETE) {
+                    if (RideManager::getStationState() == StationState::TEST_COMPLETE) {
                         current_event->has_completed = true;
                     }
                 }
                 else if constexpr (std::is_same_v<T, LiftState>) {
-                    if (RideManager::liftState == LiftState::TEST_COMPLETE) {
+                    if (RideManager::getLiftState() == LiftState::TEST_COMPLETE) {
                         current_event->has_completed = true;
                     }
                 }
                 else if constexpr (std::is_same_v<T, TrackState>) {
-                    if (RideManager::trackState == TrackState::TEST_COMPLETE) {
+                    if (RideManager::getTrackState() == TrackState::TEST_COMPLETE) {
                         current_event->has_completed = true;
                     }
                 }
@@ -148,7 +145,7 @@ public:
 
         if (current_event != nullptr && current_event->has_completed && current_event->is_confirmed) {
             current_event = nullptr;
-            RideManager::rideMode = RideMode::IDLE;
+            RideManager::requestSetRideMode(RideMode::IDLE);
         }
     }
 };

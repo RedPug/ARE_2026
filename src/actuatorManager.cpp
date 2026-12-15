@@ -2,59 +2,59 @@
 
 
 void LiftController::setup() {
-    pinMode(motorPin1, OUTPUT);
-    pinMode(motorPin2, OUTPUT);
-    pinMode(potentiometerPin, INPUT);
+    pinMode(motor_pin_1, OUTPUT);
+    pinMode(motor_pin_2, OUTPUT);
+    pinMode(potentiometer_pin, INPUT);
 }
 
-const uint8_t liftMaxSpeed = 255; // duty cycle 0-255
-const uint8_t liftMinSpeed = 20; // duty cycle 0-255
-const float liftSlowDistance = 20.0f; // when within this angle (deg) of the target, start ramping down speed.
+const uint8_t lift_max_speed = 255; // duty cycle 0-255
+const uint8_t lift_min_speed = 20; // duty cycle 0-255
+const float lift_slow_distance = 20.0f; // when within this angle (deg) of the target, start ramping down speed.
 
-LiftController::LiftController(pin_size_t motorPin1, pin_size_t motorPin2, pin_size_t potentiometerPin) {
-    this->motorPin1 = motorPin1;
-    this->motorPin2 = motorPin2;
-    this->potentiometerPin = potentiometerPin;
+LiftController::LiftController(pin_size_t motor_pin_1, pin_size_t motor_pin_2, pin_size_t potentiometer_pin) {
+    this->motor_pin_1 = motor_pin_1;
+    this->motor_pin_2 = motor_pin_2;
+    this->potentiometer_pin = potentiometer_pin;
 }
 
 void LiftController::loop() {
-    if (!isEnabled) return;
+    if (!is_enabled) return;
 
-    uint32_t currentTime = millis();
+    uint32_t current_time = millis();
 
-    uint16_t currentPosition = analogRead(potentiometerPin);
-    if (currentPosition != previousPosition) {
-        previousPosition = currentPosition;
-        previousPositionChangeTime = currentTime;
+    uint16_t current_position = analogRead(potentiometer_pin);
+    if (current_position != previous_position) {
+        previous_position = current_position;
+        previous_position_change_time = current_time;
     }
 
-    int16_t targetPositionError = (currentPosition - static_cast<uint16_t>(targetPosition))*330.0/1024;
+    int16_t target_position_error = (current_position - static_cast<uint16_t>(target_position))*330.0/1024;
 
-    float t = min(abs(targetPositionError)/liftSlowDistance, 1.0f);
+    float t = min(abs(target_position_error)/lift_slow_distance, 1.0f);
     t = t*t*(3-2*t); // smoothstep function
     
-    const uint8_t speed = static_cast<uint8_t>(t * (liftMaxSpeed - liftMinSpeed) + liftMinSpeed);
+    const uint8_t speed = static_cast<uint8_t>(t * (lift_max_speed - lift_min_speed) + lift_min_speed);
 
-    auto forwardPin = targetPositionError > 0 ? motorPin1 : motorPin2;
-    auto reversePin = targetPositionError > 0 ? motorPin2 : motorPin1;
+    auto forward_pin = target_position_error > 0 ? motor_pin_1 : motor_pin_2;
+    auto reverse_pin = target_position_error > 0 ? motor_pin_2 : motor_pin_1;
 
-    if(motorState == MotorState::COAST_MOTION){
-        analogWrite(forwardPin, speed);
-        analogWrite(reversePin, 0);
-    }else if(motorState == MotorState::BRAKE_MOTION){
-        analogWrite(forwardPin, speed);
-        analogWrite(reversePin, 255);
-    }else if(motorState == MotorState::COAST){
-        analogWrite(forwardPin, 0);
-        analogWrite(reversePin, 0);
-    }else if(motorState == MotorState::BRAKE){
-        analogWrite(forwardPin, 255);
-        analogWrite(reversePin, 255);
+    if(motor_state == MotorState::COAST_MOTION){
+        analogWrite(forward_pin, speed);
+        analogWrite(reverse_pin, 0);
+    }else if(motor_state == MotorState::BRAKE_MOTION){
+        analogWrite(forward_pin, speed);
+        analogWrite(reverse_pin, 255);
+    }else if(motor_state == MotorState::COAST){
+        analogWrite(forward_pin, 0);
+        analogWrite(reverse_pin, 0);
+    }else if(motor_state == MotorState::BRAKE){
+        analogWrite(forward_pin, 255);
+        analogWrite(reverse_pin, 255);
     }
 }
 
 void LiftController::setEnabled(bool enabled) {
-    isEnabled = enabled;
+    is_enabled = enabled;
 }
 
 void LiftController::onLimitTriggered(){
@@ -62,16 +62,16 @@ void LiftController::onLimitTriggered(){
 }
 
 void LiftController::onTargetReached() {
-    motorState = MotorState::COAST;
-    isEnabled = false;
+    motor_state = MotorState::COAST;
+    is_enabled = false;
 }
 
-LiftController ActuatorManager::liftController = LiftController(3,4,14);
+LiftController ActuatorManager::lift_controller = LiftController(3,4,14);
 
 void ActuatorManager::setup() {
-    liftController.setup();
+    lift_controller.setup();
 }
 
 void ActuatorManager::loop() {
-    liftController.loop();
+    lift_controller.loop();
 }

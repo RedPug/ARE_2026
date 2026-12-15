@@ -10,7 +10,8 @@
 <body>
     <h1>Anteater Ride Engineering</h1>
     <div id="pane-container">
-        <div id="indicator-section">
+        <section id="indicator-section" class="panel" aria-labelledby="state-panel-heading">
+            <h2 id="state-panel-heading">Ride State</h2>
             <div id="ride-mode-indicator" class="mode-indicator">
                 <span>Ride Mode: </span>
                 <span id="ride-mode-status">?</span>
@@ -33,22 +34,45 @@
                 <span>Fault: </span>
                 <span id="fault-status">None</span>
             </div>
-        </div>
-        <div id="control-buttons">
-            <button id="led-on">LED on</button>
-            <button id="led-off">LED off</button>
 
-            <button id="begin_cycle">Begin Cycle</button>
+        </section>
 
+        <section id="control-buttons" class="panel" aria-labelledby="control-panel-heading">
+            <h2 id="control-panel-heading">Controls</h2>
+
+            <button id="begin_cycle" type="button">Begin Cycle</button>
+            <button id="auto-cycle" type="button" aria-pressed="false" disabled>
+                <span>Auto</span>
+                <span id="auto-cycle-indicator" class="auto-indicator off" aria-hidden="true"></span>
+                <span id="auto-cycle-status">Off</span>
+            </button>
+
+            <hr class="control-divider">
+
+            <section id="manual-controls" aria-labelledby="manual-controls-heading">
+                <h3 id="manual-controls-heading">Manual Controls</h3>
+                <div class="manual-control-buttons">
+                    <button id="lower-station-brakes" type="button" disabled>Lower station brakes</button>
+                    <button id="lower-main-brakes" type="button" disabled>Lower main brakes</button>
+                    <button id="unlock-lift" type="button" disabled>Unlock lift</button>
+                    <button id="raise-lift" type="button" disabled>Raise lift</button>
+                    <button id="lower-lift" type="button" disabled>Lower lift</button>
+                </div>
+                <p id="control-status" role="status" aria-live="polite"></p>
+            </section>
+        </section>
+
+        <section id="test-panel" class="panel" aria-labelledby="test-panel-heading">
+            <h2 id="test-panel-heading">Tests</h2>
             <div id="test-controls">
                 <label for="test-event-select">Test event</label>
                 <select id="test-event-select"></select>
                 <button id="start-test-event">Start Selected Test</button>
             </div>
-
-            <div id="status-indicator-container"></div>
-        </div>
+        </section>
     </div>
+
+
     <div id="test-confirmation" class="confirmation-modal" role="alertdialog"
          aria-modal="true" aria-labelledby="test-confirmation-title" hidden>
         <div class="confirmation-dialog">

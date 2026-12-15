@@ -19,22 +19,22 @@ enum class LiftPosition {
 
 class LiftController {
 private:
-    pin_size_t motorPin1 = 0;
-    pin_size_t motorPin2 = 0;
-    pin_size_t potentiometerPin = 0;
+    pin_size_t motor_pin_1 = 0;
+    pin_size_t motor_pin_2 = 0;
+    pin_size_t potentiometer_pin = 0;
 
-    MotorState motorState = MotorState::BRAKE;
-    LiftPosition targetPosition = LiftPosition::BOTTOM;
-    bool isEnabled = false;
+    MotorState motor_state = MotorState::BRAKE;
+    LiftPosition target_position = LiftPosition::BOTTOM;
+    bool is_enabled = false;
 
-    uint16_t previousPosition = 0;
-    uint32_t previousPositionChangeTime = 0;
+    uint16_t previous_position = 0;
+    uint32_t previous_position_change_time = 0;
 
     void onTargetReached();
 
 public:
     LiftController() = default;
-    LiftController(pin_size_t motorPin1, pin_size_t motorPin2, pin_size_t potentiometerPin);
+    LiftController(pin_size_t motor_pin_1, pin_size_t motor_pin_2, pin_size_t potentiometer_pin);
 
     void setup();
     void loop();
@@ -49,7 +49,7 @@ public:
 
 class ActuatorManager {
 private:
-    static LiftController liftController;
+    static LiftController lift_controller;
 public:
     static void setup();
     static void loop();

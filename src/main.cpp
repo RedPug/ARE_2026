@@ -39,44 +39,51 @@ EventTimer<TrackState> track_event_timer = EventTimer<TrackState>();
 
 void simulateEvents(){
     uint32_t current_time = millis();
-    if(RideManager::rideMode == RideMode::RUNNING) {
-        if(RideManager::liftState == LiftState::RAISING) {
+    auto ride_mode = RideManager::getRideMode();
+    auto lift_state = RideManager::getLiftState();
+    auto station_state = RideManager::getStationState();
+    auto track_state = RideManager::getTrackState();
+
+
+    if(ride_mode == RideMode::RUNNING ||
+       ride_mode == RideMode::LAST_CYCLE) {
+        if(lift_state == LiftState::RAISING) {
             if(!lift_event_timer.isActive()) {
                 lift_event_timer.set(current_time+8000, LiftState::RAISED);
             }
-        }else if(RideManager::liftState == LiftState::LOADING) {
+        }else if(lift_state == LiftState::LOADING) {
             if(!lift_event_timer.isActive()) {
                 lift_event_timer.set(current_time+5000, LiftState::LOADED);
             }
-        }else if(RideManager::liftState == LiftState::UNLOADING) {
+        }else if(lift_state == LiftState::UNLOADING) {
             if(!lift_event_timer.isActive()) {
                 lift_event_timer.set(current_time+5000, LiftState::UNLOADED);
             }
-        }else if(RideManager::liftState == LiftState::LOWERING) {
+        }else if(lift_state == LiftState::LOWERING) {
             if(!lift_event_timer.isActive()) {
                 lift_event_timer.set(current_time+8000, LiftState::LOWERED);
             }
         }
 
-        if(RideManager::stationState == StationState::ARRIVING) {
+        if(station_state == StationState::ARRIVING) {
             if(!station_event_timer.isActive()) {
                 station_event_timer.set(current_time+5000, StationState::HOLDING);
             }
-        }else if(RideManager::stationState == StationState::DEPARTING) {
+        }else if(station_state == StationState::DEPARTING) {
             if(!station_event_timer.isActive()) {
                 station_event_timer.set(current_time+5000, StationState::EMPTY);
             }
         }
 
-        if(RideManager::trackState == TrackState::ARRIVING) {
+        if(track_state == TrackState::ARRIVING) {
             if(!track_event_timer.isActive()) {
                 track_event_timer.set(current_time+5000, TrackState::ACTIVE);
             }
-        }else if(RideManager::trackState == TrackState::ACTIVE) {
+        }else if(track_state == TrackState::ACTIVE) {
             if(!track_event_timer.isActive()) {
                 track_event_timer.set(current_time+10000, TrackState::HOLDING);
             }
-        }else if(RideManager::trackState == TrackState::DEPARTING) {
+        }else if(track_state == TrackState::DEPARTING) {
             if(!track_event_timer.isActive()) {
                 track_event_timer.set(current_time+5000, TrackState::EMPTY);
             }
@@ -84,17 +91,17 @@ void simulateEvents(){
 
 
         if(station_event_timer.isExpired()) {
-            RideManager::stationState = station_event_timer.getExpectedState();
+            RideManager::requestSetStationState(station_event_timer.getExpectedState());
             station_event_timer.reset();
         }
 
         if(lift_event_timer.isExpired()) {
-            RideManager::liftState = lift_event_timer.getExpectedState();
+            RideManager::requestSetLiftState(lift_event_timer.getExpectedState());
             lift_event_timer.reset();
         }
 
         if(track_event_timer.isExpired()) {
-            RideManager::trackState = track_event_timer.getExpectedState();
+            RideManager::requestSetTrackState(track_event_timer.getExpectedState());
             track_event_timer.reset();
         }
     }
