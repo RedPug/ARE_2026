@@ -80,11 +80,11 @@ void DigitalOutput::update() {
             break;
         case IODevice::MAIN_EXPANSION:
             // Update for main expansion digital output
-            main_pwm.setPWM(_address.pin, 0, _state ? 4095 : 0); // Set the PWM channel to full or off based on the state
+            main_pwm.setPin(_address.pin, _state ? 4095 : 0); // Set the PWM channel to full or off based on the state
             break;
         case IODevice::LED_EXPANSION:
             // Update for LED expansion digital output
-            led_pwm.setPWM(_address.pin, 0, _state ? 4095 : 0); // Set the PWM channel to full or off based on the state
+            led_pwm.setPin(_address.pin, _state ? 4095 : 0); // Set the PWM channel to full or off based on the state
             break;
     }
 
@@ -97,11 +97,11 @@ void DigitalOutput::setup() {
             break;
         case IODevice::MAIN_EXPANSION:
             // Setup for main expansion digital output
-            main_pwm.setPWM(_address.pin, 0, 0); // Initialize the PWM channel to 0
+            main_pwm.setPin(_address.pin, 0); // Initialize the PWM channel to 0
             break;
         case IODevice::LED_EXPANSION:
             // Setup for LED expansion digital output
-            led_pwm.setPWM(_address.pin, 0, 0); // Initialize the PWM channel to 0
+            led_pwm.setPin(_address.pin, 0); // Initialize the PWM channel to 0
             break;
         default:
             break;
@@ -128,13 +128,13 @@ void PWMOutput::update() {
 
     switch(_address.device) {
         case IODevice::CONTROLLER:
-            analogWrite(_address.pin, _state);
+            analogWrite(_address.pin, _state/16); // Scale 0-4095 to 0-255 for the controller PWM
             break;
         case IODevice::MAIN_EXPANSION:
-            main_pwm.setPWM(_address.pin, 0, _state * 16); // Scale 0-255 to 0-4095
+            main_pwm.setPin(_address.pin, _state);
             break;
         case IODevice::LED_EXPANSION:
-            led_pwm.setPWM(_address.pin, 0, _state * 16); // Scale 0-255 to 0-4095
+            led_pwm.setPin(_address.pin, _state);
             break;
         default:
             break;
@@ -149,11 +149,11 @@ void PWMOutput::setup() {
             break;
         case IODevice::MAIN_EXPANSION:
             // Setup for main expansion PWM
-            main_pwm.setPWM(_address.pin, 0, 0); // Initialize the PWM channel to 0
+            main_pwm.setPin(_address.pin, 0); // Initialize the PWM channel to 0
             break;
         case IODevice::LED_EXPANSION:
             // Setup for LED expansion PWM
-            led_pwm.setPWM(_address.pin, 0, 0); // Initialize the PWM channel to 0
+            led_pwm.setPin(_address.pin, 0); // Initialize the PWM channel to 0
             break;
         default:
             break;
@@ -163,22 +163,25 @@ void PWMOutput::setup() {
 
 void MotorOutput::update() {
     // Update the PWM outputs based on the current speed and mode
-    if (_mode == Mode::BRAKE) {
-        if (_speed > 0) {
-            _pwm1.setState(255-static_cast<uint8_t>(_speed));
-            _pwm2.setState(255);
-        } else {
-            _pwm1.setState(255);
-            _pwm2.setState(255-static_cast<uint8_t>(-_speed));
-        }
-    } else { // Mode::COAST
-        if (_speed > 0) {
-            _pwm1.setState(static_cast<uint8_t>(_speed));
-            _pwm2.setState(0);
-        } else {
-            _pwm1.setState(0);
-            _pwm2.setState(static_cast<uint8_t>(-_speed));
-        }
+    switch(_mode) {
+        case Mode::BRAKE:
+            if (_speed > 0) {
+                _pwm1.setState(255-static_cast<uint8_t>(_speed));
+                _pwm2.setState(255);
+            } else {
+                _pwm1.setState(255);
+                _pwm2.setState(255-static_cast<uint8_t>(-_speed));
+            }
+            break;
+        case Mode::COAST:
+            if (_speed > 0) {
+                _pwm1.setState(static_cast<uint8_t>(_speed));
+                _pwm2.setState(0);
+            } else {
+                _pwm1.setState(0);
+                _pwm2.setState(static_cast<uint8_t>(-_speed));
+            }
+            break;
     }
 
     _pwm1.update();

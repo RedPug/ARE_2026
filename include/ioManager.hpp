@@ -156,8 +156,8 @@ public:
 
 class PWMOutput : public IOVariable {
 private:
-    uint8_t _state = 0;
-    uint8_t _previous_state = 0;
+    uint16_t _state = 0;
+    uint16_t _previous_state = 0;
 
     constexpr static bool isValidAddress(IOAddress address) {
         return  address.device == IODevice::CONTROLLER && (
@@ -175,11 +175,12 @@ private:
 public:
     explicit PWMOutput(IOAddress address) : IOVariable(isValidAddress(address) ? address : invalidPinError()) {}
 
-    uint8_t getState() const {
+    uint16_t getState() const {
         return _previous_state;
     }
 
-    void setState(uint8_t state) {
+    // Set the PWM output state (0-4095). For controller outputs, 0-4095 automatically scales to 0-255.
+    void setState(uint16_t state) {
         this->_state = state;
     }
 
@@ -198,13 +199,14 @@ private:
     PWMOutput _pwm1;
     PWMOutput _pwm2;
 
-    int16_t _speed = 0;
+    int16_t _speed = 0; // ranges from -255 to 255
     Mode _mode;
 
 public:
 
     explicit MotorOutput(IOAddress pwm1Address, IOAddress pwm2Address, Mode mode) : IOVariable(IOAddress{IODevice::CONTROLLER, 0}), _pwm1(pwm1Address), _pwm2(pwm2Address), _mode(mode) {}
-
+    
+    // Motor speed from -1.0 to 1.0
     void setSpeed(float speed) {
         if (speed < -1.0f) speed = -1.0f;
         if (speed > 1.0f) speed = 1.0f;
