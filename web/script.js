@@ -6,22 +6,120 @@ const reconnectDelay = 2000;
 
 let testEventIndexes = {};
 let testEvents = [];
+let testEventsKnown = false;
 let currentRideMode = null;
 let autoCycleEnabled = false;
 let autoCycleStateKnown = false;
 let completeAllActive = false;
 let completeAllAwaitingIndex = null;
 
+const testControls = [
+    {index: 0, label: 'Lift Unlock'},
+    {index: 1, label: 'Lift Raise'},
+    {index: 2, label: 'Lift Lower'},
+    {index: 3, label: 'Station Brake'},
+    {index: 4, label: 'Track Brake'},
+];
+
 const manualControls = [
-    {buttonId: 'lower-station-brakes', eventLabel: 'Station Brake Down'},
-    {buttonId: 'lower-main-brakes', eventLabel: 'Track Brake Down'},
+    {buttonId: 'lower-station-brakes', eventLabel: 'Station Brake'},
+    {buttonId: 'lower-main-brakes', eventLabel: 'Track Brake'},
     {buttonId: 'unlock-lift', eventLabel: 'Lift Unlock'},
     {buttonId: 'raise-lift', eventLabel: 'Lift Raise'},
     {buttonId: 'lower-lift', eventLabel: 'Lift Lower'},
 ];
 
+function isSocketConnected() {
+    return Boolean(socket && socket.readyState === WebSocket.OPEN);
+}
+
+function updateConnectionAvailability() {
+    const connected = isSocketConnected();
+    const status = document.getElementById('status');
+    if (status) {
+        status.textContent = connected
+            ? 'Connected'
+            : socket && socket.readyState === WebSocket.CONNECTING
+                ? 'Connecting...'
+                : 'Disconnected';
+    }
+
+    document.querySelectorAll('button').forEach(button => {
+        button.disabled = !connected;
+    });
+
+    if (!connected) {
+        currentRideMode = null;
+        autoCycleEnabled = false;
+        autoCycleStateKnown = false;
+        testEventsKnown = false;
+        completeAllActive = false;
+        completeAllAwaitingIndex = null;
+        for (const elementId of [
+            'ride-mode-status',
+            'lift-state-status',
+            'station-state-status',
+            'track-state-status',
+            'fault-status',
+            'auto-cycle-status',
+            'time'
+        ]) {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.textContent = '?';
+                if (elementId === 'fault-status') {
+                    element.style.color = 'black';
+                }
+            }
+        }
+
+        const autoButton = document.getElementById('auto-cycle');
+        const autoIndicator = document.getElementById('auto-cycle-indicator');
+        if (autoButton) {
+            autoButton.setAttribute('aria-pressed', 'mixed');
+            autoButton.classList.remove('is-on');
+        }
+        if (autoIndicator) {
+            autoIndicator.className = 'auto-indicator off';
+        }
+
+        const confirmationModal = document.getElementById('test-confirmation');
+        const confirmationMessage = document.getElementById('test-confirmation-message');
+        if (confirmationModal) {
+            confirmationModal.hidden = true;
+        }
+        if (confirmationMessage) {
+            confirmationMessage.textContent = '';
+        }
+        for (const checkbox of document.querySelectorAll('#test-event-list input[type="checkbox"]')) {
+            checkbox.checked = false;
+            checkbox.indeterminate = true;
+            checkbox.setAttribute('aria-label', `${checkbox.dataset.testLabel} completion unknown`);
+        }
+        for (const elementId of ['control-status', 'test-status']) {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.textContent = '';
+            }
+        }
+        return;
+    }
+
+    const confirmationModal = document.getElementById('test-confirmation');
+    const confirmationDisabled = !confirmationModal || confirmationModal.hidden;
+    for (const buttonId of ['test-confirm-yes', 'test-confirm-no']) {
+        const button = document.getElementById(buttonId);
+        if (button) {
+            button.disabled = confirmationDisabled;
+        }
+    }
+    updateManualControlAvailability();
+    updateAutoCycleIndicator();
+    updateTestControlAvailability();
+}
+
 function updateManualControlAvailability() {
-    const isTesting = currentRideMode === 'testing' && socket && socket.readyState === WebSocket.OPEN;
+    const isTesting = currentRideMode === 'testing' && isSocketConnected();
     for (const control of manualControls) {
         const button = document.getElementById(control.buttonId);
         if (button) {
@@ -52,6 +150,7 @@ function connectSocket() {
 
     try {
         socket = new WebSocket(`ws://${window.location.hostname}:81/`);
+        updateConnectionAvailability();
     } catch (error) {
         console.warn('Unable to connect to the WebSocket server.', error);
         scheduleReconnect();
@@ -59,13 +158,11 @@ function connectSocket() {
     }
 
     socket.addEventListener('open', () => {
-        if (statusElement) {
-            statusElement.textContent = 'Connected';
-        }
-        updateTestControlAvailability();
+        updateConnectionAvailability();
     });
 
     socket.addEventListener('error', () => {
+        updateConnectionAvailability();
         if (statusElement) {
             statusElement.textContent = 'Connection error';
         }
@@ -73,16 +170,7 @@ function connectSocket() {
     });
 
     socket.addEventListener('close', () => {
-        if (statusElement) {
-            statusElement.textContent = 'Disconnected';
-        }
-        autoCycleStateKnown = false;
-        const autoButton = document.getElementById('auto-cycle');
-        if (autoButton) {
-            autoButton.disabled = true;
-        }
-        updateManualControlAvailability();
-        updateTestControlAvailability();
+        updateConnectionAvailability();
         scheduleReconnect();
     });
 
@@ -90,10 +178,15 @@ function connectSocket() {
 }
 
 function handleSocketMessage(event) {
+    if (!isSocketConnected()) {
+        return;
+    }
+
     console.log('Received WebSocket message:', event.data);
     const message = JSON.parse(event.data);
 
     if (message.type === 'test_events') {
+        testEventsKnown = true;
         renderTestEvents(message.events);
 
     } else if (message.type === 'test_confirmation') {
@@ -115,6 +208,10 @@ function handleSocketMessage(event) {
 }
 
 function renderStateUpdate(state) {
+    if (!isSocketConnected()) {
+        return;
+    }
+
     currentRideMode = state.ride_mode;
     autoCycleEnabled = state.auto_cycling;
     autoCycleStateKnown = true;
@@ -161,9 +258,17 @@ function updateAutoCycleIndicator() {
         return;
     }
 
-    button.disabled = !autoCycleStateKnown ||
+    button.disabled = !isSocketConnected() ||
+        !autoCycleStateKnown ||
         currentRideMode === 'testing' ||
         currentRideMode === 'fault';
+    if (!autoCycleStateKnown) {
+        button.setAttribute('aria-pressed', 'mixed');
+        button.classList.remove('is-on');
+        indicator.className = 'auto-indicator off';
+        status.textContent = '?';
+        return;
+    }
     button.setAttribute('aria-pressed', String(autoCycleEnabled));
     button.classList.toggle('is-on', autoCycleEnabled);
     indicator.className = `auto-indicator ${autoCycleEnabled ? 'on' : 'off'}`;
@@ -177,11 +282,21 @@ function renderTestEvents(events) {
     }
 
     testEventIndexes = {};
-    testEvents = events;
+    const eventsByIndex = new Map(events.map(event => [Number(event.index), event]));
+    testEvents = testControls.map(control => {
+        testEventIndexes[control.label] = control.index;
+        const event = eventsByIndex.get(control.index) || {};
+        return {
+            ...event,
+            ...control,
+            hasStarted: Boolean(event.hasStarted),
+            hasCompleted: Boolean(event.hasCompleted),
+            isConfirmed: Boolean(event.isConfirmed),
+            didFail: Boolean(event.didFail)
+        };
+    });
     list.replaceChildren();
-    for (const testEvent of events) {
-        testEventIndexes[testEvent.label] = Number(testEvent.index);
-
+    for (const testEvent of testEvents) {
         const row = document.createElement('div');
         row.className = 'test-event-row';
 
@@ -194,8 +309,13 @@ function renderTestEvents(events) {
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.disabled = true;
-        checkbox.checked = Boolean(testEvent.hasCompleted);
-        checkbox.setAttribute('aria-label', `${testEvent.label} completed`);
+        checkbox.dataset.testLabel = testEvent.label;
+        checkbox.checked = testEventsKnown && Boolean(testEvent.hasCompleted);
+        checkbox.indeterminate = !testEventsKnown;
+        checkbox.setAttribute(
+            'aria-label',
+            testEventsKnown ? `${testEvent.label} completed` : `${testEvent.label} completion unknown`
+        );
         row.appendChild(checkbox);
 
         list.appendChild(row);
@@ -232,15 +352,15 @@ function updateTestControlAvailability() {
             (!testEvent.isConfirmed && !testEvent.didFail))
     );
     completeAllButton.disabled = completeAllActive ||
+        !testEventsKnown ||
         testEvents.length === 0 ||
-        !socket ||
-        socket.readyState !== WebSocket.OPEN ||
+        !isSocketConnected() ||
         testInProgress;
 
     for (const button of list.querySelectorAll('button')) {
         button.disabled = completeAllActive || testInProgress ||
-            !socket ||
-            socket.readyState !== WebSocket.OPEN;
+            !testEventsKnown ||
+            !isSocketConnected();
     }
 }
 
@@ -252,6 +372,9 @@ function setTestStatus(message) {
 }
 
 function startTestEvent(index) {
+    if (!testEventsKnown || !isSocketConnected()) {
+        return false;
+    }
     const testEvent = testEvents.find(event => Number(event.index) === index);
     if (!testEvent) {
         setTestStatus('The selected test is unavailable.');
@@ -267,7 +390,7 @@ function startTestEvent(index) {
 }
 
 function startCompleteAllTests() {
-    if (completeAllActive || testEvents.length === 0) {
+    if (completeAllActive || !testEventsKnown || !isSocketConnected() || testEvents.length === 0) {
         return;
     }
 
@@ -333,6 +456,7 @@ function showTestConfirmation(prompt) {
 
     message.textContent = `Confirm: ${prompt}`;
     modal.hidden = false;
+    updateConnectionAvailability();
 }
 
 function hideTestConfirmation() {
@@ -340,11 +464,13 @@ function hideTestConfirmation() {
     if (modal) {
         modal.hidden = true;
     }
+    updateConnectionAvailability();
 }
 
 window.addEventListener('DOMContentLoaded', () => {
     statusElement = document.getElementById('status');
     timeElement = document.getElementById('time');
+    updateConnectionAvailability();
     document.getElementById('begin_cycle').addEventListener('click', () => {
         sendSocketMessage({ action: 'request_start' });
     });
@@ -376,5 +502,6 @@ window.addEventListener('DOMContentLoaded', () => {
         hideTestConfirmation();
     });
 
+    renderTestEvents([]);
     connectSocket();
 });

@@ -30,8 +30,8 @@ class TestHandler {
         {LiftState::TEST_UNLOCK, PSTR("Lift Unlock"), PSTR("lift is unlocked"), true},
         {LiftState::TEST_RAISE, PSTR("Lift Raise"), PSTR("lift has raised")},
         {LiftState::TEST_LOWER, PSTR("Lift Lower"), PSTR("lift has lowered")},
-        {StationState::TEST_BRAKE_DOWN, PSTR("Station Brake Down"), PSTR("station brake is down"), true},
-        {TrackState::TEST_BRAKE_DOWN, PSTR("Track Brake Down"), PSTR("track brake is down"), true},
+        {StationState::TEST_BRAKE_DOWN, PSTR("Station Brake"), PSTR("station brake is down"), true},
+        {TrackState::TEST_BRAKE_DOWN, PSTR("Track Brake"), PSTR("track brake is down"), true},
     };
 
     inline static TestEvent* current_event = nullptr;

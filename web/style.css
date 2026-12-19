@@ -282,7 +282,7 @@ button:focus-visible {
     justify-content: center;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 850px) {
     body {
         padding: 1.25rem;
     }
