@@ -4,7 +4,7 @@
 #include "rideManager.hpp"
 #include "faultManager.hpp"
 #include "eventManager.hpp"
-#include "inputManager.hpp"
+#include "ioManager.hpp"
 #include "actuatorManager.hpp"
 #include "testing.hpp"
 #include "settings.hpp"
@@ -15,7 +15,7 @@ void setup() {
     delay(1000);
 
     FaultManager::setup();
-    InputManager::setup();
+    IOManager::setup();
     WebServer::setup();
     RideManager::setup();
     EventManager::setup();
@@ -118,7 +118,7 @@ void loop() {
     uint32_t start_time = millis();
 
     simulateEvents();
-    InputManager::loop();
+    IOManager::loop();
     FaultManager::loop();
     RideManager::loop();
     EventManager::loop();
