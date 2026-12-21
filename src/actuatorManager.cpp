@@ -1,56 +1,36 @@
 #include "actuatorManager.hpp"
+#include <ioManager.hpp>
+#include <rideManager.hpp>
 
 
-void LiftController::setup() {
-    pinMode(motor_pin_1, OUTPUT);
-    pinMode(motor_pin_2, OUTPUT);
-    pinMode(potentiometer_pin, INPUT);
-}
+void LiftController::setup() {}
 
-const uint8_t lift_max_speed = 255; // duty cycle 0-255
-const uint8_t lift_min_speed = 20; // duty cycle 0-255
-const float lift_slow_distance = 20.0f; // when within this angle (deg) of the target, start ramping down speed.
+const float lift_max_speed = 0.5f;
+const float lift_min_speed = 0.2f;
 
-LiftController::LiftController(pin_size_t motor_pin_1, pin_size_t motor_pin_2, pin_size_t potentiometer_pin) {
-    this->motor_pin_1 = motor_pin_1;
-    this->motor_pin_2 = motor_pin_2;
-    this->potentiometer_pin = potentiometer_pin;
-}
 
 void LiftController::loop() {
-    if (!is_enabled) return;
-
-    uint32_t current_time = millis();
-
-    uint16_t current_position = analogRead(potentiometer_pin);
-    if (current_position != previous_position) {
-        previous_position = current_position;
-        previous_position_change_time = current_time;
+    if (IOManager::LIFT_LIMIT_SENSOR.getState()) {
+        onLimitTriggered();
     }
 
-    int16_t target_position_error = (current_position - static_cast<uint16_t>(target_position))*330.0/1024;
+    if (!is_enabled){
+        IOManager::LIFT_MOTOR.setSpeed(0);
+        return;
+    };
 
-    float t = min(abs(target_position_error)/lift_slow_distance, 1.0f);
-    t = t*t*(3-2*t); // smoothstep function
+    uint16_t current_position = IOManager::LIFT_POSITION_SENSOR.getState();
+
+    // 0-1 normalized position relative to the lift's range
+    const float position_relative = (current_position - static_cast<uint16_t>(LiftPosition::BOTTOM)) / static_cast<float>(static_cast<uint16_t>(LiftPosition::TOP) - static_cast<uint16_t>(LiftPosition::BOTTOM));
+    // start and end at 0, peak at 1 in the middle.
+    float t = 1.0f - abs(position_relative*2.0f - 1.0f);
+    // smoothstep function
+    t = t*t*(3-2*t);
     
-    const uint8_t speed = static_cast<uint8_t>(t * (lift_max_speed - lift_min_speed) + lift_min_speed);
+    const float speed = t * (lift_max_speed - lift_min_speed) + lift_min_speed;
 
-    auto forward_pin = target_position_error > 0 ? motor_pin_1 : motor_pin_2;
-    auto reverse_pin = target_position_error > 0 ? motor_pin_2 : motor_pin_1;
-
-    if(motor_state == MotorState::COAST_MOTION){
-        analogWrite(forward_pin, speed);
-        analogWrite(reverse_pin, 0);
-    }else if(motor_state == MotorState::BRAKE_MOTION){
-        analogWrite(forward_pin, speed);
-        analogWrite(reverse_pin, 255);
-    }else if(motor_state == MotorState::COAST){
-        analogWrite(forward_pin, 0);
-        analogWrite(reverse_pin, 0);
-    }else if(motor_state == MotorState::BRAKE){
-        analogWrite(forward_pin, 255);
-        analogWrite(reverse_pin, 255);
-    }
+    IOManager::LIFT_MOTOR.setSpeed(speed);
 }
 
 void LiftController::setEnabled(bool enabled) {
@@ -62,16 +42,39 @@ void LiftController::onLimitTriggered(){
 }
 
 void LiftController::onTargetReached() {
-    motor_state = MotorState::COAST;
+    IOManager::LIFT_MOTOR.setSpeed(0);
     is_enabled = false;
 }
 
-LiftController ActuatorManager::lift_controller = LiftController(3,4,14);
+LiftController ActuatorManager::lift_controller {};
 
 void ActuatorManager::setup() {
     lift_controller.setup();
 }
 
 void ActuatorManager::loop() {
+    auto station_state = RideManager::getStationState();
+    auto lift_state = RideManager::getLiftState();
+    auto track_state = RideManager::getTrackState();
+
+
     lift_controller.loop();
+
+    if (station_state == StationState::DEPARTING || station_state == StationState::TEST_BRAKE_DOWN) {
+        IOManager::STATION_BRAKE_RETRACT.setState(true);
+    }else{
+        IOManager::STATION_BRAKE_RETRACT.setState(false);
+    }
+
+    if (lift_state == LiftState::TEST_UNLOCK || lift_state == LiftState::UNLOADING) {
+        IOManager::LIFT_LOCK_RETRACT.setState(true);
+    }else{
+        IOManager::LIFT_LOCK_RETRACT.setState(false);
+    }
+
+    if (track_state == TrackState::TEST_BRAKE_DOWN || track_state == TrackState::DEPARTING) {
+        IOManager::TRACK_BRAKE_RETRACT.setState(true);
+    }else{
+        IOManager::TRACK_BRAKE_RETRACT.setState(false);
+    }
 }

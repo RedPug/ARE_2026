@@ -2,6 +2,7 @@
 #include "settings.hpp"
 #include "eventManager.hpp"
 #include "faultManager.hpp"
+#include <ioManager.hpp>
 
 RideMode RideManager::ride_mode = RideMode::IDLE;
 bool RideManager::auto_cycling = false;
@@ -27,16 +28,24 @@ void handleIdle() {
 void handleLift() {
     auto lift_state = RideManager::getLiftState();
 
+    if(lift_state == LiftState::LOADING && IOManager::LIFT_VEHICLE_SENSOR.getTriggered()) {
+        EventManager::delayLiftSet(millis() + 500, LiftState::LOADED);
+    }
+
+    if(lift_state == LiftState::UNLOADING && !IOManager::LIFT_VEHICLE_SENSOR.getTriggered()) {
+        EventManager::delayLiftSet(millis() + 500, LiftState::UNLOADED);
+    }
+
     if(lift_state == LiftState::LOADED){
-        RideManager::requestSetLiftState(LiftState::RAISING);
+        EventManager::delayLiftSet(millis() + 1000, LiftState::RAISING);
     }
 
     if(lift_state == LiftState::UNLOADED){
-        RideManager::requestSetLiftState(LiftState::LOWERING);
+        EventManager::delayLiftSet(millis() + 1000, LiftState::LOWERING);
     }
     
     if(lift_state == LiftState::LOWERED){
-        RideManager::requestSetLiftState(LiftState::STANDBY);
+        EventManager::delayLiftSet(millis() + 200, LiftState::STANDBY);
     }
 
 }
@@ -46,10 +55,28 @@ void handleBlockTransitions(bool is_last_cycle) {
     auto lift_state = RideManager::getLiftState();
     auto track_state = RideManager::getTrackState();
 
+
+    if(station_state == StationState::ARRIVING && IOManager::STATION_VEHICLE_SENSOR.getTriggered()) {
+        RideManager::requestSetStationState(StationState::HOLDING);
+    }
+    if(station_state == StationState::DEPARTING && !IOManager::STATION_VEHICLE_SENSOR.getTriggered()) {
+        EventManager::delayStationSet(millis() + 500, StationState::EMPTY);
+    }
+
+
+    if(track_state == TrackState::ACTIVE && IOManager::TRACK_VEHICLE_SENSOR.getTriggered()) {
+        RideManager::requestSetTrackState(TrackState::HOLDING);
+    }
+    if(track_state == TrackState::DEPARTING && !IOManager::TRACK_VEHICLE_SENSOR.getTriggered()) {
+        EventManager::delayTrackSet(millis() + 500, TrackState::EMPTY);
+    }
+
+
     if(!is_last_cycle) {
+        // cycle start timer is 2 seconds.
         if(station_state == StationState::HOLDING && lift_state == LiftState::STANDBY) {
-            RideManager::requestSetStationState(StationState::DEPARTING);
-            RideManager::requestSetLiftState(LiftState::LOADING);
+            EventManager::delayStationSet(millis() + 2000, StationState::DEPARTING);
+            EventManager::delayLiftSet(millis() + 2000, LiftState::LOADING);
             cycle_in_progress = true;
         }
     }

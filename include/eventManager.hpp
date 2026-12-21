@@ -7,8 +7,6 @@
 
 #pragma once
 #include "rideManager.hpp"
-#include <cstdint>
-#include "Arduino.h"
 
 template<typename T>
 class EventTimer {
@@ -35,6 +33,14 @@ public:
         this->next_state = next_state;
         flag = true;
     }
+
+    bool setIfInactive(uint64_t expire_time, T next_state) {
+        if(!flag) {
+            set(expire_time, next_state);
+            return true;
+        }
+        return false;
+    }
     
     bool isActive() const {
         return flag;
@@ -46,6 +52,13 @@ public:
 };
 
 class EventManager {
+private:
+    static EventTimer<StationState> station_set_timer;
+
+    static EventTimer<LiftState> lift_set_timer;
+
+    static EventTimer<TrackState> track_set_timer;
+    
 public:
     static EventTimer<StationState> station_timer;
 
@@ -54,7 +67,7 @@ public:
     static EventTimer<TrackState> track_timer;
 
     static EventTimer<bool> test_timer;
-    
+
 
     static void setup();
     static void loop();
@@ -62,12 +75,27 @@ public:
     static void setStationTimer(uint64_t expire_time, StationState next_state){
         station_timer.set(expire_time, next_state);
     }
+
     static void setLiftTimer(uint64_t expire_time, LiftState next_state){
         lift_timer.set(expire_time, next_state);
     }
+
     static void setTrackTimer(uint64_t expire_time, TrackState next_state){
         track_timer.set(expire_time, next_state);
     }
+
+    static bool delayStationSet(uint64_t expire_time, StationState next_state){
+        return station_set_timer.setIfInactive(expire_time, next_state);
+    }
+    
+    static bool delayLiftSet(uint64_t expire_time, LiftState next_state){
+        return lift_set_timer.setIfInactive(expire_time, next_state);
+    }
+
+    static bool delayTrackSet(uint64_t expire_time, TrackState next_state){
+        return track_set_timer.setIfInactive(expire_time, next_state);
+    }
+
     static void setTestTimer(uint64_t expire_time){
         test_timer.set(expire_time, true);
     }

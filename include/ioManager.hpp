@@ -1,4 +1,6 @@
-// Input manager owns the I/O variables used by the ride.
+// IOManager handles the management of physical input and output devices for the ride,
+// including digital inputs, interrupt inputs, digital outputs, analog inputs, and PWM outputs.
+// It provides an interface for managing these I/O devices and monitoring their states.
 
 #pragma once
 #include <cstdint>
@@ -52,6 +54,7 @@ private:
 
 public:
     constexpr DigitalInput(IOAddress address, bool is_pullup) : IOVariable(isValidAddress(address) ? address : invalidPinError()), _is_pullup(is_pullup) {}
+
 
     bool getState() const {
         return _state;
@@ -146,6 +149,8 @@ private:
 public:
     explicit AnalogInput(IOAddress address) : IOVariable(isValidAddress(address) ? address : invalidPinError()) {}
 
+
+    // Get the current analog input state (0-1023).
     uint16_t getState() const {
         return _state;
     }
@@ -221,8 +226,7 @@ public:
 
 
 class IOManager {
-private:
-    
+public:
     inline static InterruptInput STATION_VEHICLE_SENSOR {IOAddress{IODevice::CONTROLLER, 2}, true, InterruptInput::Edge::RISING};
     inline static InterruptInput TRACK_VEHICLE_SENSOR {IOAddress{IODevice::CONTROLLER, 3}, true, InterruptInput::Edge::RISING};
     inline static InterruptInput LIFT_VEHICLE_SENSOR {IOAddress{IODevice::CONTROLLER, 8}, true, InterruptInput::Edge::RISING};
@@ -234,6 +238,11 @@ private:
     inline static DigitalOutput STATION_BRAKE_RETRACT {IOAddress{IODevice::CONTROLLER, 6}};
     inline static DigitalOutput TRACK_BRAKE_RETRACT {IOAddress{IODevice::CONTROLLER, 7}};
 
+
+    static void setup();
+    static void loop();
+
+private:
     inline static IOVariable* ioVariables[] = {
         &STATION_VEHICLE_SENSOR,
         &TRACK_VEHICLE_SENSOR,
@@ -245,8 +254,4 @@ private:
         &STATION_BRAKE_RETRACT,
         &TRACK_BRAKE_RETRACT
     };
-
-public:
-    static void setup();
-    static void loop();
 };

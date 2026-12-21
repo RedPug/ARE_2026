@@ -20,7 +20,7 @@ enum class StationState {
     HOLDING,
     DEPARTING,
     TEST_BRAKE_DOWN,
-    TEST_COMPLETE,
+    TEST_COMPLETE
 };
 
 enum class LiftState {

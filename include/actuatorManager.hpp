@@ -1,16 +1,8 @@
 // Actuator manager handles the control of the ride's actuators,
-// such as the lift and brake systems. It provides an interface
-// for setting the state of these actuators and monitoring their status.
+// such as the lift and brake systems.
 
 #pragma once
 #include <Arduino.h>
-
-enum class MotorState {
-    BRAKE,
-    COAST,
-    BRAKE_MOTION,
-    COAST_MOTION
-};
 
 enum class LiftPosition {
     BOTTOM = 0,
@@ -19,11 +11,6 @@ enum class LiftPosition {
 
 class LiftController {
 private:
-    pin_size_t motor_pin_1 = 0;
-    pin_size_t motor_pin_2 = 0;
-    pin_size_t potentiometer_pin = 0;
-
-    MotorState motor_state = MotorState::BRAKE;
     LiftPosition target_position = LiftPosition::BOTTOM;
     bool is_enabled = false;
 
@@ -34,7 +21,6 @@ private:
 
 public:
     LiftController() = default;
-    LiftController(pin_size_t motor_pin_1, pin_size_t motor_pin_2, pin_size_t potentiometer_pin);
 
     void setup();
     void loop();
