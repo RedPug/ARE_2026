@@ -11,10 +11,15 @@ EventTimer<StationState> EventManager::station_set_timer;
 EventTimer<LiftState> EventManager::lift_set_timer;
 EventTimer<TrackState> EventManager::track_set_timer;
 
-void EventManager::setup() {
+bool EventManager::setup() {
     station_timer.reset();
     lift_timer.reset();
     track_timer.reset();
+    station_set_timer.reset();
+    lift_set_timer.reset();
+    track_set_timer.reset();
+    test_timer.reset();
+    return true;
 }
 
 void EventManager::loop() {

@@ -15,10 +15,11 @@ TrackState RideManager::track_state = TrackState::HOLDING;
 
 bool cycle_in_progress = false;
 
-void RideManager::setup() {
+bool RideManager::setup() {
     ride_mode = RideMode::IDLE;
     auto_cycling = false;
     cycle_in_progress = false;
+    return true;
 }
 
 void handleIdle() {
@@ -114,12 +115,12 @@ void finishCycleIfComplete() {
 }
 
 void handleFault() {
-    FaultBehavior severity = FaultManager::getFaultBehavior();
-    if(!(severity & FaultBehavior::DISABLE_LIFT_OPERATION)){
+    FaultBehavior behavior = FaultManager::getFaultBehavior();
+    if(!(behavior.hasBehavior(FaultBehavior::DISABLE_LIFT_OPERATION))){
         handleLift();
     }
 
-    if(!(severity & FaultBehavior::DISABLE_BLOCK_ENTRY)){
+    if(!(behavior.hasBehavior(FaultBehavior::DISABLE_BLOCK_ENTRY))){
         handleBlockTransitions(true);
     }
 

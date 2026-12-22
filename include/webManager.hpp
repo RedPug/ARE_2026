@@ -16,7 +16,7 @@ extern IPAddress subnet;
 
 extern WiFiServer server;
 
-void setup();
+bool setup();
 void loop();
 
 // End of namespace

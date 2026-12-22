@@ -9,17 +9,49 @@
 #include "testing.hpp"
 #include "settings.hpp"
 
+constexpr size_t setup_failure_capacity = 7;
+bool setup_failed = false;
+const char* failed_setups[setup_failure_capacity] = {};
+size_t failed_setup_count = 0;
+
+void recordSetupResult(const char* setup_name, bool succeeded) {
+    if (!succeeded) {
+        setup_failed = true;
+        if (failed_setup_count < setup_failure_capacity) {
+            failed_setups[failed_setup_count++] = setup_name;
+        }
+    }
+}
+
+void setupFailureRoutine() {
+    while (true) {
+        for (size_t i = 0; i < failed_setup_count; ++i) {
+            Serial.print("Setup failed: ");
+            Serial.println(failed_setups[i]);
+        }
+        delay(1000);
+    }
+}
+
 void setup() {
+
     Serial.begin(9600);
 
     delay(1000);
 
-    FaultManager::setup();
-    IOManager::setup();
-    WebServer::setup();
-    RideManager::setup();
-    EventManager::setup();
-    ActuatorManager::setup();
+    setup_failed = false;
+    failed_setup_count = 0;
+
+    recordSetupResult("FaultManager", FaultManager::setup());
+    recordSetupResult("IOManager", IOManager::setup());
+    recordSetupResult("WebServer", WebServer::setup());
+    recordSetupResult("RideManager", RideManager::setup());
+    recordSetupResult("EventManager", EventManager::setup());
+    recordSetupResult("ActuatorManager", ActuatorManager::setup());
+
+    if (setup_failed) {
+        setupFailureRoutine();
+    }
 
     if(WDT.begin(wdt_timeout_ms)){
         Serial.print("Watchdog started. Actual timeout: ");
@@ -27,8 +59,8 @@ void setup() {
         Serial.println(" ms");
         WDT.refresh();
     } else {
-        Serial.println("Failed to initialize WDT!");
-        while (1);
+        recordSetupResult("Watchdog", false);
+        setupFailureRoutine();
     }
 }
 
@@ -38,6 +70,7 @@ EventTimer<LiftState> lift_event_timer = EventTimer<LiftState>();
 EventTimer<TrackState> track_event_timer = EventTimer<TrackState>();
 
 void simulateEvents(){
+
     uint32_t current_time = millis();
     auto ride_mode = RideManager::getRideMode();
     auto lift_state = RideManager::getLiftState();
@@ -117,7 +150,7 @@ void loop() {
 
     uint32_t start_time = millis();
 
-    simulateEvents();
+    // simulateEvents();
     IOManager::loop();
     FaultManager::loop();
     RideManager::loop();

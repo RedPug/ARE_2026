@@ -58,7 +58,7 @@ private:
     static EventTimer<LiftState> lift_set_timer;
 
     static EventTimer<TrackState> track_set_timer;
-    
+
 public:
     static EventTimer<StationState> station_timer;
 
@@ -69,19 +69,25 @@ public:
     static EventTimer<bool> test_timer;
 
 
-    static void setup();
+    static bool setup();
     static void loop();
 
-    static void setStationTimer(uint64_t expire_time, StationState next_state){
-        station_timer.set(expire_time, next_state);
+    static void setStationTimer(uint64_t expire_time, StationState next_state, bool override = false){
+        if(override || !station_timer.isActive()) {
+            station_timer.set(expire_time, next_state);
+        }
     }
 
-    static void setLiftTimer(uint64_t expire_time, LiftState next_state){
-        lift_timer.set(expire_time, next_state);
+    static void setLiftTimer(uint64_t expire_time, LiftState next_state, bool override = false){
+        if(override || !lift_timer.isActive()) {
+            lift_timer.set(expire_time, next_state);
+        }
     }
 
-    static void setTrackTimer(uint64_t expire_time, TrackState next_state){
-        track_timer.set(expire_time, next_state);
+    static void setTrackTimer(uint64_t expire_time, TrackState next_state, bool override = false){
+        if(override || !track_timer.isActive()) {
+            track_timer.set(expire_time, next_state);
+        }
     }
 
     static bool delayStationSet(uint64_t expire_time, StationState next_state){

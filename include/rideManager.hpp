@@ -59,7 +59,7 @@ private:
     static TrackState track_state;
 
 public:
-    static void setup();
+    static bool setup();
 
     static void loop();
 
@@ -172,6 +172,8 @@ constexpr const char* toString(LiftState state){
             return "test_raise";
         case LiftState::TEST_LOWER:
             return "test_lower";
+        case LiftState::TEST_COMPLETE:
+            return "test_complete";
     }
 };
 
@@ -187,6 +189,8 @@ constexpr const char* toString(StationState state){
             return "departing";
         case StationState::TEST_BRAKE_DOWN:
             return "test_brake_down";
+        case StationState::TEST_COMPLETE:
+            return "test_complete";
     }
 };
 
@@ -204,5 +208,7 @@ constexpr const char* toString(TrackState state){
             return "departing";
         case TrackState::TEST_BRAKE_DOWN:
             return "test_brake_down";
+        case TrackState::TEST_COMPLETE:
+            return "test_complete";
     }
 };

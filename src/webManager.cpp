@@ -94,7 +94,7 @@ void broadcastRideStateChanges() {
 }
 }
 
-void WebServer::setup(){
+bool WebServer::setup(){
     // Configure access point IP
     WiFi.config(ip);
 
@@ -103,10 +103,10 @@ void WebServer::setup(){
 
     if (status != WL_AP_LISTENING) {
         Serial.println("AP startup failed!");
-        while (true);
+        return false;
     }
 
-    delay(2000);
+    delay(1000);
 
     // Display network information
     Serial.println("Access Point Started!");
@@ -124,6 +124,7 @@ void WebServer::setup(){
     server.begin();
     web_socket_server.begin();
     web_socket_server.onEvent(onWebSocketEvent);
+    return true;
 }
 
 

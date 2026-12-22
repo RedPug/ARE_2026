@@ -37,6 +37,6 @@ class ActuatorManager {
 private:
     static LiftController lift_controller;
 public:
-    static void setup();
+    static bool setup();
     static void loop();
 };

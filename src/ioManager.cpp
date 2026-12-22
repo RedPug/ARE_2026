@@ -166,20 +166,20 @@ void MotorOutput::update() {
     switch(_mode) {
         case Mode::BRAKE:
             if (_speed > 0) {
-                _pwm1.setState(255-static_cast<uint8_t>(_speed));
-                _pwm2.setState(255);
+                _pwm1.setState(4095 - _speed);
+                _pwm2.setState(4095);
             } else {
-                _pwm1.setState(255);
-                _pwm2.setState(255-static_cast<uint8_t>(-_speed));
+                _pwm1.setState(4095);
+                _pwm2.setState(4095 + _speed);
             }
             break;
         case Mode::COAST:
             if (_speed > 0) {
-                _pwm1.setState(static_cast<uint8_t>(_speed));
+                _pwm1.setState(_speed);
                 _pwm2.setState(0);
             } else {
                 _pwm1.setState(0);
-                _pwm2.setState(static_cast<uint8_t>(-_speed));
+                _pwm2.setState(-_speed);
             }
             break;
     }
@@ -193,11 +193,33 @@ void MotorOutput::setup() {
     _pwm2.setup();
 }
 
-void IOManager::setup() {
-    main_pwm.begin();
+void MotorOutput::setSpeed(float speed) {
+    if (speed < -1.0f) speed = -1.0f;
+    if (speed > 1.0f) speed = 1.0f;
+
+    this->_speed = static_cast<int16_t>(speed*4095.0f);
+}
+
+bool IOManager::setup() {
+    if (hasDuplicateIOAddress() || hasInvalidIOAddress()) {
+        Serial.println("IOManager setup failed due to duplicate or invalid IO addresses.");
+        return false;
+    }
+
+    const bool main_pwm_ready = main_pwm.begin();
+    const bool led_pwm_ready = led_pwm.begin();
+    if (!main_pwm_ready) {
+        Serial.println("IOManager setup failed due to main PWM initialization failure.");
+    }
+    if (!led_pwm_ready) {
+        Serial.println("IOManager setup failed due to LED PWM initialization failure.");
+    }
+    if (!main_pwm_ready || !led_pwm_ready) {
+        return false;
+    }
+
     main_pwm.setPWMFreq(1000); // Set the frequency to 1000 Hz for the main PWM
 
-    led_pwm.begin();
     led_pwm.setPWMFreq(1000); // Set the frequency to 1000 Hz for the LED PWM
 
     for (auto& device : ioVariables) {
@@ -205,6 +227,8 @@ void IOManager::setup() {
             device->setup();
         }
     }
+
+    return true;
 }
 
 void IOManager::loop() {

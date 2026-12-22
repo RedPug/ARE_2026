@@ -8,8 +8,9 @@ int FaultManager::fault_count = 0;
 static const Fault actual_none_fault(FaultReason::NONE, 0);
 const Fault& Fault::none_fault = actual_none_fault;
 
-void FaultManager::setup() {
+bool FaultManager::setup() {
     fault_count = 0;
+    return true;
 }
 
 void FaultManager::loop() {
@@ -72,10 +73,10 @@ void FaultManager::handleMaxButtonTimeExceeded() {
 }
 
 FaultBehavior FaultManager::getFaultBehavior() {
-    FaultBehavior max_severity = FaultBehavior::NONE;
+    FaultBehavior strictest_behavior = FaultBehavior::NONE;
     for (int i = 0; i < fault_count; i++) {
-        FaultBehavior severity = fault_history[i].getBehavior();
-        max_severity = max_severity | severity;
+        FaultBehavior behavior = fault_history[i].getBehavior();
+        strictest_behavior = strictest_behavior | behavior;
     }
-    return max_severity;
+    return strictest_behavior;
 }

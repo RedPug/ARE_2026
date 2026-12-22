@@ -3,25 +3,35 @@
 #include "settings.hpp"
 #include <Arduino.h>
 
-enum class FaultBehavior : uint8_t {
-    NONE = 0,
-    DISABLE_BLOCK_ENTRY =       1, // indicates an unknown state, do not move between blocks
-    DISABLE_LIFT_OPERATION = 1<<1, // disables the lift from operating
-    SLOW_STOP =    1<<2, // gradually stop (specifically applies to motor)
-    FAST_STOP =  1<<3, // immediately stop everything
-    REQUIRE_FULL_RESET = 1<<4, // doesn't continue automatically once reset. a counter example is a visual check.
-    CUT_ACTUATOR_POWER = 1<<5 // cuts power to motors and solenoids
-};
+class FaultBehavior {
+public:
+    enum Value : uint8_t {
+        NONE = 0,
+        DISABLE_BLOCK_ENTRY =       1, // indicates an unknown state, do not move between blocks
+        DISABLE_LIFT_OPERATION = 1<<1, // disables the lift from operating
+        REQUIRE_FULL_RESET = 1<<2, // doesn't continue automatically once reset. a counter example is a visual check.
+        CUT_ACTUATOR_POWER = 1<<3 // cuts power to motors and solenoids
+    };
 
-constexpr FaultBehavior operator|(FaultBehavior a, FaultBehavior b) {
-    return static_cast<FaultBehavior>(static_cast<uint8_t>(a) | static_cast<uint8_t>(b));
-}
-constexpr FaultBehavior operator&(FaultBehavior a, FaultBehavior b) {
-    return static_cast<FaultBehavior>(static_cast<uint8_t>(a) & static_cast<uint8_t>(b));
-}
-constexpr bool operator!(FaultBehavior a) {
-    return static_cast<uint8_t>(a) == static_cast<uint8_t>(FaultBehavior::NONE);
-}
+private:
+    uint8_t value;
+
+public:
+    constexpr FaultBehavior(Value value) : value(static_cast<uint8_t>(value)) {}
+    constexpr FaultBehavior(uint8_t value) : value(value) {}
+
+    constexpr FaultBehavior operator|(FaultBehavior other) const {
+        return FaultBehavior(value | other.value);
+    }
+    
+    constexpr FaultBehavior operator&(FaultBehavior other) const {
+        return FaultBehavior(value & other.value);
+    }
+
+    constexpr bool hasBehavior(FaultBehavior behavior) const {
+        return (value & behavior.value) != 0;
+    }
+};
 
 enum class FaultReason {
     NONE,
@@ -37,13 +47,13 @@ constexpr const FaultBehavior getFaultBehavior(FaultReason reason){
             return  FaultBehavior::DISABLE_LIFT_OPERATION |
                     FaultBehavior::DISABLE_BLOCK_ENTRY;
         case FaultReason::ESTOP:
-            return  FaultBehavior::FAST_STOP |
+            return  FaultBehavior::CUT_ACTUATOR_POWER |
                     FaultBehavior::DISABLE_LIFT_OPERATION |
                     FaultBehavior::REQUIRE_FULL_RESET |
                     FaultBehavior::DISABLE_BLOCK_ENTRY |
                     FaultBehavior::CUT_ACTUATOR_POWER;
         case FaultReason::MOTOR:
-            return  FaultBehavior::SLOW_STOP |
+            return  FaultBehavior::CUT_ACTUATOR_POWER |
                     FaultBehavior::REQUIRE_FULL_RESET |
                     FaultBehavior::DISABLE_LIFT_OPERATION |
                     FaultBehavior::DISABLE_BLOCK_ENTRY;
@@ -53,7 +63,7 @@ constexpr const FaultBehavior getFaultBehavior(FaultReason reason){
             return FaultBehavior::DISABLE_BLOCK_ENTRY |
                    FaultBehavior::REQUIRE_FULL_RESET |
                    FaultBehavior::DISABLE_LIFT_OPERATION |
-                   FaultBehavior::SLOW_STOP;
+                   FaultBehavior::CUT_ACTUATOR_POWER;
     }
 }
 
@@ -106,7 +116,7 @@ private:
     static int fault_count;
 
 public:
-    static void setup();
+    static bool setup();
     static void loop();
     static void addFault(Fault fault);
     static void acknowledgeFault();

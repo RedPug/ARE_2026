@@ -48,8 +48,9 @@ void LiftController::onTargetReached() {
 
 LiftController ActuatorManager::lift_controller {};
 
-void ActuatorManager::setup() {
+bool ActuatorManager::setup() {
     lift_controller.setup();
+    return true;
 }
 
 void ActuatorManager::loop() {
@@ -57,6 +58,26 @@ void ActuatorManager::loop() {
     auto lift_state = RideManager::getLiftState();
     auto track_state = RideManager::getTrackState();
 
+    FaultBehavior fault_behavior = FaultManager::getFaultBehavior();
+
+    if(fault_behavior.hasBehavior(FaultBehavior::CUT_ACTUATOR_POWER)){
+        IOManager::FAULT_RELAY.setState(false);
+    }else{
+        IOManager::FAULT_RELAY.setState(true);
+    }
+        
+    if(fault_behavior.hasBehavior(FaultBehavior::CUT_ACTUATOR_POWER) || fault_behavior.hasBehavior(FaultBehavior::DISABLE_LIFT_OPERATION)){
+        lift_controller.setEnabled(false);
+    }
+
+    if(fault_behavior.hasBehavior(FaultBehavior::CUT_ACTUATOR_POWER)){
+        IOManager::STATION_BRAKE_RETRACT.setState(false);
+        IOManager::LIFT_LOCK_RETRACT.setState(false);
+        IOManager::TRACK_BRAKE_RETRACT.setState(false);
+    }
+
+
+    lift_controller.setEnabled(lift_state == LiftState::RAISING || lift_state == LiftState::LOWERING);
 
     lift_controller.loop();
 
