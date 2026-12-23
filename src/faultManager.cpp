@@ -1,6 +1,7 @@
 #include "faultManager.hpp"
 #include "rideManager.hpp"
 #include "settings.hpp"
+#include "ioManager.hpp"
 
 Fault FaultManager::fault_history[max_fault_history];
 int FaultManager::fault_count = 0;
@@ -14,12 +15,34 @@ bool FaultManager::setup() {
 }
 
 void FaultManager::loop() {
+    if(IOManager::ESTOP_BUTTON.getState()){
+        addFault(Fault(FaultReason::ESTOP));
+    }
+
+    // The reset button can only trigger when the E-stop is not active.
+    if(IOManager::RESET_BUTTON.getState()){
+        clearFaultHistory();
+        IOManager::FAULT_RELAY.setState(true);
+    }
+
     if (fault_count > 0) {
         RideManager::requestSetRideMode(RideMode::FAULT);
     }
 }
 
 void FaultManager::addFault(Fault fault) {
+    bool is_duplicate = false;
+    for (int i = 0; i < fault_count; i++) {
+        if (fault_history[i].getReason() == fault.getReason()) {
+            is_duplicate = true;
+            break;
+        }
+    }
+    if (is_duplicate) {
+        // Do not add the fault if it is a duplicate.
+        return;
+    }
+
     if (fault_count < max_fault_history) {
         fault_history[fault_count] = fault;
         fault_count++;

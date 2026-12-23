@@ -38,6 +38,10 @@ public:
         return _address;
     }
 
+    constexpr bool usesAddress(const IOAddress& other) const {
+        return _address == other;
+    }
+
     constexpr bool hasValidAddress() const {
         return false;
     }
@@ -59,7 +63,7 @@ public:
     constexpr DigitalInput(IOAddress address, bool is_pullup) : IOVariable(address), _is_pullup(is_pullup) {}
 
     bool getState() const {
-        return _state;
+        return _state != _is_pullup;
     }
 
     constexpr bool hasValidAddress() const {
@@ -225,6 +229,10 @@ public:
     // Motor speed from -1.0 to 1.0
     void setSpeed(float speed);
 
+    constexpr bool usesAddress(const IOAddress& other) const {
+        return _pwm1.usesAddress(other) || _pwm2.usesAddress(other);
+    }
+
     constexpr bool hasValidAddress() const {
         return _pwm1.hasValidAddress() && _pwm2.hasValidAddress();
     }
@@ -242,12 +250,20 @@ public:
     inline static InterruptInput LIFT_VEHICLE_SENSOR {IOAddress{IODevice::CONTROLLER, 8}, true, InterruptInput::Edge::RISING};
     inline static DigitalInput LIFT_LIMIT_SENSOR {IOAddress{IODevice::CONTROLLER, 4}, true};
     inline static AnalogInput LIFT_POSITION_SENSOR {IOAddress{IODevice::CONTROLLER, A3}};
-    inline static DigitalInput RESET_BUTTON {IOAddress{IODevice::CONTROLLER, 12}, true};
+    inline static DigitalInput RESET_BUTTON {IOAddress{IODevice::CONTROLLER, 12}, false};
+    // True indicates that safe power is on, False indicates that power is off.
+    // Includes latch, not just E-Stop.
+    inline static DigitalInput ESTOP_BUTTON {IOAddress{IODevice::CONTROLLER, 10}, true};
+    inline static DigitalInput START_CYCLE_BUTTON {IOAddress{IODevice::CONTROLLER, 5}, true};
+    inline static DigitalInput START_AUTO_BUTTON {IOAddress{IODevice::CONTROLLER, 6}, true};
+    inline static DigitalInput STOP_CYCLE_BUTTON {IOAddress{IODevice::CONTROLLER, 7}, true};
 
-    inline static MotorOutput LIFT_MOTOR {IOAddress{IODevice::CONTROLLER, 9}, IOAddress{IODevice::CONTROLLER, 10}, MotorOutput::Mode::COAST};
-    inline static DigitalOutput LIFT_LOCK_RETRACT {IOAddress{IODevice::CONTROLLER, 5}};
-    inline static DigitalOutput STATION_BRAKE_RETRACT {IOAddress{IODevice::CONTROLLER, 6}};
-    inline static DigitalOutput TRACK_BRAKE_RETRACT {IOAddress{IODevice::CONTROLLER, 7}};
+    
+    inline static MotorOutput LIFT_MOTOR {IOAddress{IODevice::MAIN_EXPANSION, 0}, IOAddress{IODevice::MAIN_EXPANSION, 1}, MotorOutput::Mode::COAST};
+    inline static DigitalOutput LIFT_LOCK_RETRACT {IOAddress{IODevice::MAIN_EXPANSION, 2}};
+    inline static DigitalOutput STATION_BRAKE_RETRACT {IOAddress{IODevice::MAIN_EXPANSION, 3}};
+    inline static DigitalOutput TRACK_BRAKE_RETRACT {IOAddress{IODevice::MAIN_EXPANSION, 4}};
+    // True indicates good, False indicates fault
     inline static DigitalOutput FAULT_RELAY {IOAddress{IODevice::CONTROLLER, 11}};
 
 
@@ -255,9 +271,12 @@ public:
     static void loop();
 
     static bool hasDuplicateIOAddress() {
+        // must check all pairs in order because for MotorOutput, there is no single address for others to compare.
+        // Technically inefficient, but it only runs once with a small number of IO variables.
         for (int i = 0; i < sizeof(IOManager::ioVariables) / sizeof(IOManager::ioVariables[0]); i++) {
-            for(int j = i+1; j < sizeof(IOManager::ioVariables) / sizeof(IOManager::ioVariables[0]); j++) {
-                if(IOManager::ioVariables[i]->getAddress() == IOManager::ioVariables[j]->getAddress()) {
+            for(int j = 0; j < sizeof(IOManager::ioVariables) / sizeof(IOManager::ioVariables[0]); j++) {
+                if(i == j) continue;
+                if(IOManager::ioVariables[i]->usesAddress(IOManager::ioVariables[j]->getAddress())) {
                     return true;
                 }
             }
@@ -281,11 +300,16 @@ private:
         &LIFT_VEHICLE_SENSOR,
         &LIFT_LIMIT_SENSOR,
         &LIFT_POSITION_SENSOR,
+        &RESET_BUTTON,
+        &ESTOP_BUTTON,
+        &START_CYCLE_BUTTON,
+        &START_AUTO_BUTTON,
+        &STOP_CYCLE_BUTTON,
+
         &LIFT_MOTOR,
         &LIFT_LOCK_RETRACT,
         &STATION_BRAKE_RETRACT,
         &TRACK_BRAKE_RETRACT,
         &FAULT_RELAY,
-        &RESET_BUTTON
     };
 };
